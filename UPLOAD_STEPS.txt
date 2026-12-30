@@ -1,0 +1,29 @@
+KARTHIK NYC TOUR - GITHUB UPDATE
+
+This ZIP contains three files:
+1. App.tsx - replace the existing root App.tsx
+2. src/screens/HomeScreen.tsx - replace the existing file
+3. src/extraPlaces.ts - create this new file
+
+KEEP these existing repository files unchanged:
+- src/places.ts
+- package.json
+- app.json
+- eas.json
+
+UPLOAD FROM ANDROID (GitHub website):
+1. Download and extract this ZIP on your phone. If your phone cannot extract ZIP files, use Files by Google or another ZIP extractor.
+2. Open https://github.com/karthickvidyut/Karthik_NYC_Tour
+3. Open the main branch.
+4. For App.tsx: open the existing App.tsx, tap the pencil/Edit button, replace all content with the ZIP's App.tsx content, then commit to main.
+5. For src/screens/HomeScreen.tsx: open src, then screens, open HomeScreen.tsx, edit and replace all content with the ZIP's HomeScreen.tsx content, then commit to main.
+6. For src/extraPlaces.ts: open src, choose Add file > Create new file. Name it extraPlaces.ts, paste the ZIP's content, and commit to main.
+7. Check that all three files appear at those exact paths.
+
+IMPORTANT:
+- Do not upload the containing folder as a nested folder. Keep the exact paths listed above.
+- Do not delete or replace src/places.ts; the app imports the existing 50-place catalogue from it and adds 51 more entries.
+- This code has not been built or device-tested in this package.
+- This version has food-search shortcuts and walking-route handoff, but it does NOT yet include live weather. Its displayed route-distance estimate is straight-line approximation, not actual pedestrian routing distance. Google Maps opens for walking directions.
+- The catalogue still uses placeholder/shared imagery in places. Verify photos, hours, admission and access before release.
+- Do not add a real Google Maps API key to a public repository.
