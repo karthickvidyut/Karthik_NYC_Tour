@@ -1316,7 +1316,7 @@ class _RouteStopTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final miles = previous == null ? 0 : milesBetween(previous!, place) * 1.25;
+    final double miles = previous == null ? 0.0 : milesBetween(previous!, place) * 1.25;
     return Card(
       child: ListTile(
         leading: CircleAvatar(
