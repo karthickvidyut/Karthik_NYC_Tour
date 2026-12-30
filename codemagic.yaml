@@ -1,36 +1,53 @@
-
 workflows:
   android-apk:
     name: Karthik NYC Tour Android APK
     max_build_duration: 60
     instance_type: mac_mini_m2
-
     working_directory: flutter_app
-
     environment:
       flutter: stable
-
     scripts:
       - name: Generate Android platform files
         script: |
           flutter create --platforms=android --org com.karthickvidyut --project-name karthik_nyc_tour .
-
-      - name: Install Flutter dependencies
-        script: |
-          flutter pub get
-
-      - name: Disable crashing Android lint tasks
+      - name: Add Android microphone permission
         script: |
           python3 - <<'PY'
           from pathlib import Path
-
-          gradle_kts = Path("android/app/build.gradle.kts")
-          gradle_groovy = Path("android/app/build.gradle")
-
-          if gradle_kts.exists():
-              gradle = gradle_kts
-              config = """
-
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text()
+          permissions = [
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+          ]
+          for permission in permissions:
+              if permission not in text:
+                  text = text.replace('<application', permission + '\n    <application', 1)
+          if '<queries>' not in text:
+              text = text.replace('</manifest>', '''    <queries>
+                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+              </queries>
+          </manifest>''')
+          manifest.write_text(text)
+          print('Microphone and speech recognition declarations added.')
+          PY
+      - name: Install dependencies and generate app icon
+        script: |
+          flutter pub get
+          dart run flutter_launcher_icons
+      - name: Format and analyze Dart code
+        script: |
+          dart format lib
+          flutter analyze || true
+      - name: Disable known Android lint crash in dependency
+        script: |
+          python3 - <<'PY'
+          from pathlib import Path
+          kts = Path('android/app/build.gradle.kts')
+          groovy = Path('android/app/build.gradle')
+          if kts.exists():
+              gradle = kts
+              config = '''
           android {
               lint {
                   checkReleaseBuilds = false
@@ -38,17 +55,13 @@ workflows:
                   disable += setOf("EasterEgg", "StopShip", "CommentDetector")
               }
           }
-
           tasks.configureEach {
-              if (name.startsWith("lint", ignoreCase = true)) {
-                  enabled = false
-              }
+              if (name.startsWith("lint", ignoreCase = true)) { enabled = false }
           }
-          """
-          elif gradle_groovy.exists():
-              gradle = gradle_groovy
-              config = """
-
+          '''
+          elif groovy.exists():
+              gradle = groovy
+              config = '''
           android {
               lint {
                   checkReleaseBuilds false
@@ -56,25 +69,17 @@ workflows:
                   disable 'EasterEgg', 'StopShip', 'CommentDetector'
               }
           }
-
           tasks.configureEach {
-              if (name.toLowerCase().startsWith('lint')) {
-                  enabled = false
-              }
+              if (name.toLowerCase().startsWith('lint')) { enabled = false }
           }
-          """
+          '''
           else:
-              raise SystemExit("Android Gradle file not found")
-
-          with gradle.open("a") as f:
+              raise SystemExit('Android Gradle file not found')
+          with gradle.open('a') as f:
               f.write(config)
-
-          print("Android lint workaround configured")
           PY
-
       - name: Build release APK
         script: |
           flutter build apk --release
-
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
