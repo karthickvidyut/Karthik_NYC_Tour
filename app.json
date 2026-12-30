@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Karthik NYC Tour",
+    "slug": "karthik-nyc-tour",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.karthickvidyut.karthiknyctour",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "NYC Explorer uses your location to find nearby attractions and create walking routes."
+      }
+    },
+    "android": {
+      "package": "com.karthickvidyut.karthiknyctour",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-location",
+      "expo-dev-client",
+      [
+        "react-native-maps",
+        {
+          "androidGoogleMapsApiKey": "ADD_YOUR_GOOGLE_MAPS_API_KEY",
+          "iosGoogleMapsApiKey": "ADD_YOUR_GOOGLE_MAPS_API_KEY"
+        }
+      ]
+    ],
+    "extra": {
+      "googleMapsApiKey": "ADD_YOUR_GOOGLE_MAPS_API_KEY"
+    }
+  }
+}
