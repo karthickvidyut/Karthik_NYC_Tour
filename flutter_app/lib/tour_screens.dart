@@ -208,7 +208,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
       const SizedBox(height:8),for(var i=0;i<stops.length;i++) _RouteStop(index:i,place:stops[i],previous:i==0?null:stops[i-1],next:i==stops.length-1?null:stops[i+1]),
       Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Food stops near this tour',style:TextStyle(fontWeight:FontWeight.bold)),
-        for(final f in widget.places.where((p)=>milesBetween(start,p)<=2&&(p.category.toLowerCase().contains('food')||['Chelsea Market','Chinatown','Little Italy','Stone Street','Union Square'].contains(p.name)))
+        for(final f in widget.places.where((p)=>milesBetween(start,p)<=2&&(p.category.toLowerCase().contains('food')||['Chelsea Market','Chinatown','Little Italy','Stone Street','Union Square'].contains(p.name))))
           ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:const Icon(Icons.restaurant,color:Color(0xffc35a21)),title:Text(f.name),subtitle:Text('${milesBetween(start,f).toStringAsFixed(1)} mi from the start'),trailing:const Icon(Icons.directions_walk),onTap:()=>_openWalk(start,f)),
       ]))),
       FilledButton.icon(onPressed:stops.length>1?()=>_openWalk(stops.first,stops[1]):null,icon:const Icon(Icons.navigation),label:const Text('Open first walking leg in Google Maps')),
