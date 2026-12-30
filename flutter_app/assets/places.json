@@ -1,1 +1,911 @@
-
+[
+  {
+    "id": "place-1",
+    "name": "Times Square",
+    "borough": "Manhattan",
+    "category": "Landmark",
+    "lat": 40.758,
+    "lng": -73.9855,
+    "description": "Theatre district crossroads known for illuminated billboards."
+  },
+  {
+    "id": "place-2",
+    "name": "Central Park",
+    "borough": "Manhattan",
+    "category": "Park",
+    "lat": 40.7829,
+    "lng": -73.9654,
+    "description": "Large urban park with paths, lawns, lakes and gardens."
+  },
+  {
+    "id": "place-3",
+    "name": "Statue of Liberty",
+    "borough": "Manhattan",
+    "category": "Landmark",
+    "lat": 40.6892,
+    "lng": -74.0445,
+    "description": "National monument on Liberty Island; ferry access required."
+  },
+  {
+    "id": "place-4",
+    "name": "Ellis Island Museum",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.6995,
+    "lng": -74.0396,
+    "description": "Museum documenting immigration history; ferry access required."
+  },
+  {
+    "id": "place-5",
+    "name": "Empire State Building",
+    "borough": "Manhattan",
+    "category": "Observation Deck",
+    "lat": 40.7484,
+    "lng": -73.9857,
+    "description": "Art Deco skyscraper with observation decks."
+  },
+  {
+    "id": "place-6",
+    "name": "Top of the Rock",
+    "borough": "Manhattan",
+    "category": "Observation Deck",
+    "lat": 40.7587,
+    "lng": -73.9787,
+    "description": "Rockefeller Center observation deck with skyline views."
+  },
+  {
+    "id": "place-7",
+    "name": "One World Observatory",
+    "borough": "Manhattan",
+    "category": "Observation Deck",
+    "lat": 40.713,
+    "lng": -74.0132,
+    "description": "Observation experience at One World Trade Center."
+  },
+  {
+    "id": "place-8",
+    "name": "SUMMIT One Vanderbilt",
+    "borough": "Manhattan",
+    "category": "Observation Deck",
+    "lat": 40.7527,
+    "lng": -73.9787,
+    "description": "Immersive observation attraction with reflective installations."
+  },
+  {
+    "id": "place-9",
+    "name": "Edge at Hudson Yards",
+    "borough": "Manhattan",
+    "category": "Observation Deck",
+    "lat": 40.7539,
+    "lng": -74.0022,
+    "description": "Outdoor sky deck with glass floor and Hudson River views."
+  },
+  {
+    "id": "place-10",
+    "name": "The High Line",
+    "borough": "Manhattan",
+    "category": "Park",
+    "lat": 40.7479,
+    "lng": -74.0049,
+    "description": "Elevated public park on a former rail line."
+  },
+  {
+    "id": "place-11",
+    "name": "Brooklyn Bridge",
+    "borough": "Manhattan / Brooklyn",
+    "category": "Landmark",
+    "lat": 40.7061,
+    "lng": -73.9969,
+    "description": "Historic bridge with pedestrian walkway and skyline views."
+  },
+  {
+    "id": "place-12",
+    "name": "Brooklyn Bridge Park",
+    "borough": "Brooklyn",
+    "category": "Waterfront",
+    "lat": 40.7024,
+    "lng": -73.9965,
+    "description": "Waterfront park with piers, lawns and skyline views."
+  },
+  {
+    "id": "place-13",
+    "name": "DUMBO",
+    "borough": "Brooklyn",
+    "category": "Neighborhood",
+    "lat": 40.7033,
+    "lng": -73.989,
+    "description": "Waterfront neighbourhood with cobblestone streets and bridge views."
+  },
+  {
+    "id": "place-14",
+    "name": "Grand Central Terminal",
+    "borough": "Manhattan",
+    "category": "Landmark",
+    "lat": 40.7527,
+    "lng": -73.9772,
+    "description": "Historic rail terminal with a landmark main concourse."
+  },
+  {
+    "id": "place-15",
+    "name": "New York Public Library",
+    "borough": "Manhattan",
+    "category": "Landmark",
+    "lat": 40.7532,
+    "lng": -73.9822,
+    "description": "Landmark Beaux-Arts library beside Bryant Park."
+  },
+  {
+    "id": "place-16",
+    "name": "Bryant Park",
+    "borough": "Manhattan",
+    "category": "Park",
+    "lat": 40.7536,
+    "lng": -73.9832,
+    "description": "Public park with seasonal activities and a lawn."
+  },
+  {
+    "id": "place-17",
+    "name": "St. Patrick's Cathedral",
+    "borough": "Manhattan",
+    "category": "Landmark",
+    "lat": 40.7586,
+    "lng": -73.976,
+    "description": "Gothic Revival cathedral on Fifth Avenue."
+  },
+  {
+    "id": "place-18",
+    "name": "Metropolitan Museum of Art",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.7794,
+    "lng": -73.9632,
+    "description": "Major art museum with collections from many eras."
+  },
+  {
+    "id": "place-19",
+    "name": "American Museum of Natural History",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.7813,
+    "lng": -73.974,
+    "description": "Natural history museum with science and cultural exhibitions."
+  },
+  {
+    "id": "place-20",
+    "name": "Museum of Modern Art",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.7614,
+    "lng": -73.9776,
+    "description": "Museum focused on modern and contemporary art and design."
+  },
+  {
+    "id": "place-21",
+    "name": "Intrepid Museum",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.7645,
+    "lng": -73.9996,
+    "description": "Air, sea and space museum aboard the aircraft carrier Intrepid."
+  },
+  {
+    "id": "place-22",
+    "name": "Solomon R. Guggenheim Museum",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.783,
+    "lng": -73.959,
+    "description": "Frank Lloyd Wright-designed museum known for its spiral ramp."
+  },
+  {
+    "id": "place-23",
+    "name": "9/11 Memorial & Museum",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.7115,
+    "lng": -74.0134,
+    "description": "Memorial and museum; check visitor entry details."
+  },
+  {
+    "id": "place-24",
+    "name": "Chelsea Market",
+    "borough": "Manhattan",
+    "category": "Food & Market",
+    "lat": 40.7424,
+    "lng": -74.0061,
+    "description": "Indoor food hall and shopping destination."
+  },
+  {
+    "id": "place-25",
+    "name": "Washington Square Park",
+    "borough": "Manhattan",
+    "category": "Park",
+    "lat": 40.7308,
+    "lng": -73.9973,
+    "description": "Greenwich Village gathering place known for its arch."
+  },
+  {
+    "id": "place-26",
+    "name": "Union Square",
+    "borough": "Manhattan",
+    "category": "Food & Market",
+    "lat": 40.7359,
+    "lng": -73.9911,
+    "description": "Public plaza with a farmers market on selected days."
+  },
+  {
+    "id": "place-27",
+    "name": "Little Island",
+    "borough": "Manhattan",
+    "category": "Park",
+    "lat": 40.742,
+    "lng": -74.0102,
+    "description": "Pier-top public park with landscaped paths."
+  },
+  {
+    "id": "place-28",
+    "name": "The Battery",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7033,
+    "lng": -74.017,
+    "description": "Southern Manhattan waterfront park and ferry area."
+  },
+  {
+    "id": "place-29",
+    "name": "South Street Seaport",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7069,
+    "lng": -74.0036,
+    "description": "Historic waterfront district with shops and dining."
+  },
+  {
+    "id": "place-30",
+    "name": "Brooklyn Museum",
+    "borough": "Brooklyn",
+    "category": "Museum",
+    "lat": 40.6712,
+    "lng": -73.9636,
+    "description": "Art museum near Prospect Park."
+  },
+  {
+    "id": "place-31",
+    "name": "Brooklyn Botanic Garden",
+    "borough": "Brooklyn",
+    "category": "Garden",
+    "lat": 40.6688,
+    "lng": -73.9652,
+    "description": "Botanical garden with themed collections and seasonal blooms."
+  },
+  {
+    "id": "place-32",
+    "name": "Prospect Park",
+    "borough": "Brooklyn",
+    "category": "Park",
+    "lat": 40.6602,
+    "lng": -73.969,
+    "description": "Large Brooklyn park with trails, meadows and a lake."
+  },
+  {
+    "id": "place-33",
+    "name": "Prospect Park Zoo",
+    "borough": "Brooklyn",
+    "category": "Zoo",
+    "lat": 40.6658,
+    "lng": -73.9651,
+    "description": "Family-focused wildlife zoo operated by WCS."
+  },
+  {
+    "id": "place-34",
+    "name": "Bronx Zoo",
+    "borough": "Bronx",
+    "category": "Zoo",
+    "lat": 40.8506,
+    "lng": -73.8769,
+    "description": "Large wildlife conservation zoo with animal habitats."
+  },
+  {
+    "id": "place-35",
+    "name": "Central Park Zoo",
+    "borough": "Manhattan",
+    "category": "Zoo",
+    "lat": 40.7678,
+    "lng": -73.9718,
+    "description": "Compact wildlife zoo inside Central Park."
+  },
+  {
+    "id": "place-36",
+    "name": "Queens Zoo",
+    "borough": "Queens",
+    "category": "Zoo",
+    "lat": 40.7447,
+    "lng": -73.8497,
+    "description": "Wildlife zoo in Flushing Meadows Corona Park."
+  },
+  {
+    "id": "place-37",
+    "name": "Staten Island Zoo",
+    "borough": "Staten Island",
+    "category": "Zoo",
+    "lat": 40.6256,
+    "lng": -74.116,
+    "description": "Community zoo with animal exhibits and education."
+  },
+  {
+    "id": "place-38",
+    "name": "New York Aquarium",
+    "borough": "Brooklyn",
+    "category": "Aquarium",
+    "lat": 40.574,
+    "lng": -73.975,
+    "description": "Aquarium on the Coney Island boardwalk."
+  },
+  {
+    "id": "place-39",
+    "name": "New York Botanical Garden",
+    "borough": "Bronx",
+    "category": "Garden",
+    "lat": 40.8623,
+    "lng": -73.8772,
+    "description": "Expansive botanical garden with conservatory and exhibitions."
+  },
+  {
+    "id": "place-40",
+    "name": "Queens Botanical Garden",
+    "borough": "Queens",
+    "category": "Garden",
+    "lat": 40.7517,
+    "lng": -73.826,
+    "description": "Urban botanical garden with themed gardens."
+  },
+  {
+    "id": "place-41",
+    "name": "Flushing Meadows Corona Park",
+    "borough": "Queens",
+    "category": "Park",
+    "lat": 40.7401,
+    "lng": -73.8408,
+    "description": "Large park with the Unisphere, museums and recreation."
+  },
+  {
+    "id": "place-42",
+    "name": "Queens Museum",
+    "borough": "Queens",
+    "category": "Museum",
+    "lat": 40.7458,
+    "lng": -73.8467,
+    "description": "Art museum known for the Panorama of New York City."
+  },
+  {
+    "id": "place-43",
+    "name": "Coney Island Boardwalk",
+    "borough": "Brooklyn",
+    "category": "Recreation",
+    "lat": 40.5755,
+    "lng": -73.9707,
+    "description": "Seaside boardwalk with beach and amusement attractions."
+  },
+  {
+    "id": "place-44",
+    "name": "Rockaway Beach",
+    "borough": "Queens",
+    "category": "Recreation",
+    "lat": 40.583,
+    "lng": -73.819,
+    "description": "Atlantic beach and boardwalk; seasonal rules apply."
+  },
+  {
+    "id": "place-45",
+    "name": "Little Italy",
+    "borough": "Manhattan",
+    "category": "Neighborhood",
+    "lat": 40.7191,
+    "lng": -73.9973,
+    "description": "Neighbourhood with Italian-American restaurants and shops."
+  },
+  {
+    "id": "place-46",
+    "name": "Chinatown",
+    "borough": "Manhattan",
+    "category": "Food & Market",
+    "lat": 40.7158,
+    "lng": -73.997,
+    "description": "Neighbourhood with markets, bakeries and diverse restaurants."
+  },
+  {
+    "id": "place-47",
+    "name": "Harlem",
+    "borough": "Manhattan",
+    "category": "Neighborhood",
+    "lat": 40.8116,
+    "lng": -73.9465,
+    "description": "Historic neighbourhood with cultural landmarks and local dining."
+  },
+  {
+    "id": "place-48",
+    "name": "Roosevelt Island",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7614,
+    "lng": -73.95,
+    "description": "East River island with waterfront promenades."
+  },
+  {
+    "id": "place-49",
+    "name": "Governors Island",
+    "borough": "Manhattan",
+    "category": "Recreation",
+    "lat": 40.6895,
+    "lng": -74.0168,
+    "description": "Ferry-access island with parks and car-free paths."
+  },
+  {
+    "id": "place-50",
+    "name": "Wave Hill",
+    "borough": "Bronx",
+    "category": "Garden",
+    "lat": 40.8989,
+    "lng": -73.9117,
+    "description": "Public garden and cultural centre overlooking the Hudson River."
+  },
+  {
+    "id": "place-51",
+    "name": "Pier 57 Rooftop Park",
+    "borough": "Manhattan",
+    "category": "Rooftop Garden",
+    "lat": 40.7425,
+    "lng": -74.0104,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-52",
+    "name": "Centre 360 – Municipal Building Cupola",
+    "borough": "Manhattan",
+    "category": "Rooftop & Viewpoint",
+    "lat": 40.7127,
+    "lng": -74.006,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-53",
+    "name": "Elevated Acre",
+    "borough": "Manhattan",
+    "category": "Rooftop Garden",
+    "lat": 40.7038,
+    "lng": -74.0074,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-54",
+    "name": "Greenacre Park",
+    "borough": "Manhattan",
+    "category": "Pocket Park",
+    "lat": 40.7556,
+    "lng": -73.9694,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-55",
+    "name": "Paley Park",
+    "borough": "Manhattan",
+    "category": "Pocket Park",
+    "lat": 40.7605,
+    "lng": -73.9755,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-56",
+    "name": "Tudor City Greens",
+    "borough": "Manhattan",
+    "category": "Pocket Park",
+    "lat": 40.7498,
+    "lng": -73.9691,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-57",
+    "name": "Gansevoort Peninsula",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7395,
+    "lng": -74.0114,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-58",
+    "name": "Pier 35",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7084,
+    "lng": -74.0013,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-59",
+    "name": "Pier 17 Rooftop",
+    "borough": "Manhattan",
+    "category": "Rooftop & Viewpoint",
+    "lat": 40.7058,
+    "lng": -74.002,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-60",
+    "name": "Irish Hunger Memorial",
+    "borough": "Manhattan",
+    "category": "Memorial",
+    "lat": 40.7151,
+    "lng": -74.0168,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-61",
+    "name": "African Burial Ground National Monument",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.7145,
+    "lng": -74.0059,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-62",
+    "name": "Bowling Green",
+    "borough": "Manhattan",
+    "category": "Pocket Park",
+    "lat": 40.7046,
+    "lng": -74.0132,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-63",
+    "name": "Foley Square",
+    "borough": "Manhattan",
+    "category": "Public Plaza",
+    "lat": 40.7156,
+    "lng": -74.002,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-64",
+    "name": "City Hall Park",
+    "borough": "Manhattan",
+    "category": "Pocket Park",
+    "lat": 40.7125,
+    "lng": -74.006,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-65",
+    "name": "Stone Street",
+    "borough": "Manhattan",
+    "category": "Historic Street",
+    "lat": 40.7042,
+    "lng": -74.01,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-66",
+    "name": "Fraunces Tavern",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.7035,
+    "lng": -74.0113,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-67",
+    "name": "Staple Street Skybridge",
+    "borough": "Manhattan",
+    "category": "Photo Spot",
+    "lat": 40.7235,
+    "lng": -74.006,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-68",
+    "name": "Hess Triangle",
+    "borough": "Manhattan",
+    "category": "Historic Marker",
+    "lat": 40.7258,
+    "lng": -73.9997,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-69",
+    "name": "Pomander Walk",
+    "borough": "Manhattan",
+    "category": "Historic Street",
+    "lat": 40.7905,
+    "lng": -73.977,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-70",
+    "name": "Jefferson Market Garden",
+    "borough": "Manhattan",
+    "category": "Garden",
+    "lat": 40.7343,
+    "lng": -73.999,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-71",
+    "name": "Shakespeare Garden",
+    "borough": "Manhattan",
+    "category": "Garden",
+    "lat": 40.7683,
+    "lng": -73.973,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-72",
+    "name": "Conservatory Garden",
+    "borough": "Manhattan",
+    "category": "Garden",
+    "lat": 40.7938,
+    "lng": -73.9519,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-73",
+    "name": "The Mall and Literary Walk",
+    "borough": "Manhattan",
+    "category": "Park Feature",
+    "lat": 40.7724,
+    "lng": -73.9714,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-74",
+    "name": "Bethesda Terrace and Fountain",
+    "borough": "Manhattan",
+    "category": "Park Feature",
+    "lat": 40.774,
+    "lng": -73.9708,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-75",
+    "name": "Belvedere Castle",
+    "borough": "Manhattan",
+    "category": "Viewpoint",
+    "lat": 40.7794,
+    "lng": -73.9691,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-76",
+    "name": "Gapstow Bridge",
+    "borough": "Manhattan",
+    "category": "Photo Spot",
+    "lat": 40.7675,
+    "lng": -73.9815,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-77",
+    "name": "Strawberry Fields",
+    "borough": "Manhattan",
+    "category": "Memorial",
+    "lat": 40.7758,
+    "lng": -73.9754,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-78",
+    "name": "The Little Red Lighthouse",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.8518,
+    "lng": -73.9465,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-79",
+    "name": "Heather Garden, Fort Tryon Park",
+    "borough": "Manhattan",
+    "category": "Garden",
+    "lat": 40.8629,
+    "lng": -73.9318,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-80",
+    "name": "The Cloisters",
+    "borough": "Manhattan",
+    "category": "Museum",
+    "lat": 40.8649,
+    "lng": -73.9319,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-81",
+    "name": "Morris-Jumel Mansion",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.834,
+    "lng": -73.9386,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-82",
+    "name": "Hamilton Grange National Memorial",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.8215,
+    "lng": -73.949,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-83",
+    "name": "Domino Park",
+    "borough": "Brooklyn",
+    "category": "Waterfront",
+    "lat": 40.7147,
+    "lng": -73.9675,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-84",
+    "name": "Gantry Plaza State Park",
+    "borough": "Queens",
+    "category": "Waterfront",
+    "lat": 40.7475,
+    "lng": -73.958,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-85",
+    "name": "Hunters Point South Park",
+    "borough": "Queens",
+    "category": "Waterfront",
+    "lat": 40.7434,
+    "lng": -73.9606,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-86",
+    "name": "Socrates Sculpture Park",
+    "borough": "Queens",
+    "category": "Public Art",
+    "lat": 40.7685,
+    "lng": -73.937,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-87",
+    "name": "Noguchi Museum",
+    "borough": "Queens",
+    "category": "Museum",
+    "lat": 40.7665,
+    "lng": -73.94,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-88",
+    "name": "Roosevelt Island Lighthouse",
+    "borough": "Manhattan",
+    "category": "Historic Site",
+    "lat": 40.7705,
+    "lng": -73.937,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-89",
+    "name": "Four Freedoms Park",
+    "borough": "Manhattan",
+    "category": "Waterfront",
+    "lat": 40.7505,
+    "lng": -73.96,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-90",
+    "name": "Green-Wood Cemetery",
+    "borough": "Brooklyn",
+    "category": "Historic Site",
+    "lat": 40.658,
+    "lng": -73.993,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-91",
+    "name": "Jane's Carousel",
+    "borough": "Brooklyn",
+    "category": "Small Attraction",
+    "lat": 40.7035,
+    "lng": -73.9933,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-92",
+    "name": "Old Stone House",
+    "borough": "Brooklyn",
+    "category": "Historic Site",
+    "lat": 40.6695,
+    "lng": -73.987,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-93",
+    "name": "Louis Armstrong House Museum",
+    "borough": "Queens",
+    "category": "Museum",
+    "lat": 40.7546,
+    "lng": -73.862,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-94",
+    "name": "Museum of the Moving Image",
+    "borough": "Queens",
+    "category": "Museum",
+    "lat": 40.7563,
+    "lng": -73.9239,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-95",
+    "name": "Snug Harbor Cultural Center & Botanical Garden",
+    "borough": "Staten Island",
+    "category": "Garden",
+    "lat": 40.6436,
+    "lng": -74.1018,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-96",
+    "name": "Chinese Scholar's Garden",
+    "borough": "Staten Island",
+    "category": "Garden",
+    "lat": 40.6442,
+    "lng": -74.101,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-97",
+    "name": "Fort Wadsworth",
+    "borough": "Staten Island",
+    "category": "Historic Site",
+    "lat": 40.6013,
+    "lng": -74.0565,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-98",
+    "name": "The Narrows Botanical Gardens",
+    "borough": "Brooklyn",
+    "category": "Garden",
+    "lat": 40.609,
+    "lng": -74.035,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-99",
+    "name": "Brooklyn Heights Promenade",
+    "borough": "Brooklyn",
+    "category": "Viewpoint",
+    "lat": 40.696,
+    "lng": -73.996,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-100",
+    "name": "Pebble Beach, Brooklyn Bridge Park",
+    "borough": "Brooklyn",
+    "category": "Small Attraction",
+    "lat": 40.7023,
+    "lng": -73.9955,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  },
+  {
+    "id": "place-101",
+    "name": "John Street Park",
+    "borough": "Brooklyn",
+    "category": "Pocket Park",
+    "lat": 40.702,
+    "lng": -73.9867,
+    "description": "Local NYC attraction or public space. Check current access and opening details before visiting."
+  }
+]
