@@ -1,12 +1,8 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'tour_screens.dart';
 
 void main() => runApp(const KarthikNycApp());
 
@@ -14,99 +10,122 @@ class Place {
   final String id, name, borough, category, description;
   final double lat, lng;
   const Place({required this.id, required this.name, required this.borough, required this.category, required this.lat, required this.lng, required this.description});
-  factory Place.fromJson(Map<String,dynamic> j) => Place(id:j['id'],name:j['name'],borough:j['borough'],category:j['category'],lat:(j['lat'] as num).toDouble(),lng:(j['lng'] as num).toDouble(),description:j['description']);
+  factory Place.fromJson(Map<String, dynamic> j) => Place(
+    id: j['id'] as String, name: j['name'] as String,
+    borough: j['borough'] as String, category: j['category'] as String,
+    lat: (j['lat'] as num).toDouble(), lng: (j['lng'] as num).toDouble(),
+    description: j['description'] as String,
+  );
 }
 
 class KarthikNycApp extends StatelessWidget {
   const KarthikNycApp({super.key});
-  @override Widget build(BuildContext context) => MaterialApp(
-    title:'Karthik NYC Tour', debugShowCheckedModeBanner:false,
-    theme:ThemeData(colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff176b58)),useMaterial3:true),
-    home:const TourHome(),
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Karthik NYC Tour', debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff176ee8)),
+      scaffoldBackgroundColor: const Color(0xfff3f6fb)),
+    home: const TourShell(),
   );
 }
 
-class TourHome extends StatefulWidget {
-  const TourHome({super.key});
-  @override State<TourHome> createState()=>_TourHomeState();
+class TourShell extends StatefulWidget {
+  const TourShell({super.key});
+  @override State<TourShell> createState() => _TourShellState();
 }
-class _TourHomeState extends State<TourHome> {
-  GoogleMapController? map;
-  List<Place> places=[];
-  Position? position;
-  String category='All', query='', weather='Weather is loading…';
-  final Set<String> saved={}, visited={};
-  bool loading=true, mapMode=false;
-  static const fallback=LatLng(40.758,-73.9855);
+class _TourShellState extends State<TourShell> {
+  List<Place> places = [];
+  Set<String> saved = {}, visited = {};
+  int tab = 0;
+  bool loading = true;
+  @override void initState() { super.initState(); _load(); }
 
-  @override void initState(){super.initState(); _init();}
-  Future<void> _init() async {
-    final raw=await rootBundle.loadString('assets/places.json');
-    places=(jsonDecode(raw) as List).map((e)=>Place.fromJson(e)).toList();
-    final prefs=await SharedPreferences.getInstance();
-    saved.addAll(prefs.getStringList('saved')??[]);
-    visited.addAll(prefs.getStringList('visited')??[]);
-    await _locate(silent:true);
-    if(mounted)setState(()=>loading=false);
-    _loadWeather();
+  Future<void> _load() async {
+    try {
+      final raw = await rootBundle.loadString('assets/places.json');
+      places = (jsonDecode(raw) as List).map((e) => Place.fromJson(e as Map<String, dynamic>)).toList();
+      // Useful start points added locally so existing attraction data is preserved.
+      final extra = <Place>[
+        const Place(id: 'place-102', name: 'Port Authority Bus Terminal', borough: 'Manhattan', category: 'Transit Hub', lat: 40.7560, lng: -73.9903, description: 'Major Midtown bus terminal near Times Square and the Theatre District.'),
+        const Place(id: 'place-103', name: 'Vessel', borough: 'Manhattan', category: 'Landmark', lat: 40.7538, lng: -74.0022, description: 'Sculptural landmark at Hudson Yards. Check current public access before visiting.'),
+        const Place(id: 'place-104', name: 'Oculus', borough: 'Manhattan', category: 'Architecture', lat: 40.7116, lng: -74.0116, description: 'World Trade Center transportation hub near the 9/11 Memorial.'),
+        const Place(id: 'place-105', name: 'Rockefeller Center', borough: 'Manhattan', category: 'Landmark', lat: 40.7587, lng: -73.9787, description: 'Midtown complex with public plazas, shops and Top of the Rock.'),
+        const Place(id: 'food-1', name: 'Katz’s Delicatessen', borough: 'Lower East Side', category: 'Food & Market', lat: 40.7223, lng: -73.9874, description: 'Famous Lower East Side delicatessen. Check current opening hours.'),
+        const Place(id: 'food-2', name: 'Russ & Daughters Cafe', borough: 'Lower East Side', category: 'Food & Market', lat: 40.7229, lng: -73.9882, description: 'Cafe serving classic New York appetizing and deli dishes.'),
+        const Place(id: 'food-3', name: 'Eataly Flatiron', borough: 'Flatiron', category: 'Food & Market', lat: 40.7418, lng: -73.9896, description: 'Italian food hall, market and restaurants.'),
+        const Place(id: 'food-4', name: 'Ess-a-Bagel', borough: 'Midtown East', category: 'Food & Market', lat: 40.7550, lng: -73.9720, description: 'New York bagel shop. Check current opening hours.'),
+        const Place(id: 'food-5', name: 'Urbanspace Vanderbilt', borough: 'Midtown East', category: 'Food & Market', lat: 40.7520, lng: -73.9755, description: 'Food hall near Grand Central Terminal.'),
+        const Place(id: 'food-6', name: 'The Halal Guys', borough: 'Midtown', category: 'Food & Market', lat: 40.7618, lng: -73.9793, description: 'Popular Midtown street-food stand. Check current hours.'),
+        const Place(id: 'food-7', name: 'Junior’s Restaurant', borough: 'Times Square', category: 'Food & Market', lat: 40.7564, lng: -73.9863, description: 'Restaurant known for New York cheesecake.'),
+        const Place(id: 'food-8', name: 'Time Out Market New York', borough: 'DUMBO', category: 'Food & Market', lat: 40.7033, lng: -73.9894, description: 'DUMBO food hall with multiple vendors.'),
+      ];
+      for (final p in extra) { if (!places.any((x) => x.id == p.id)) places.add(p); }
+      final prefs = await SharedPreferences.getInstance();
+      saved = (prefs.getStringList('saved') ?? []).toSet();
+      visited = (prefs.getStringList('visited') ?? []).toSet();
+    } catch (e) { debugPrint('Places load error: $e'); }
+    if (mounted) setState(() => loading = false);
   }
-  Future<void> _locate({bool silent=false}) async {
-    try{
-      if(!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on location services.');
-      var p=await Geolocator.checkPermission();
-      if(p==LocationPermission.denied)p=await Geolocator.requestPermission();
-      if(p==LocationPermission.denied||p==LocationPermission.deniedForever)throw Exception('Location permission was not granted.');
-      position=await Geolocator.getCurrentPosition();
-      if(mounted)setState((){});
-      _loadWeather();
-    }catch(e){if(!silent&&mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
+
+  Future<void> toggleSaved(Place p) async {
+    setState(() { if (!saved.add(p.id)) saved.remove(p.id); });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('saved', saved.toList());
   }
-  Future<void> _loadWeather() async {
-    final lat=position?.latitude??fallback.latitude, lng=position?.longitude??fallback.longitude;
-    try{
-      final uri=Uri.parse('https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto');
-      final r=await http.get(uri).timeout(const Duration(seconds:12));
-      if(r.statusCode==200){
-        final j=jsonDecode(r.body), c=j['current'], d=j['daily'];
-        weather='${c['temperature_2m']}°C (feels ${c['apparent_temperature']}°C) · Wind ${c['wind_speed_10m']} km/h · Rain chance ${d['precipitation_probability_max'][0]}% · High ${d['temperature_2m_max'][0]}° / Low ${d['temperature_2m_min'][0]}°';
-      }else{weather='Weather currently unavailable.';}
-    }catch(_){weather='Weather unavailable offline.';}
-    if(mounted)setState((){});
+  Future<void> toggleVisited(Place p) async {
+    setState(() { if (!visited.add(p.id)) visited.remove(p.id); });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('visited', visited.toList());
   }
-  double _distance(Place p){
-    if(position==null)return 99999;
-    return Geolocator.distanceBetween(position!.latitude,position!.longitude,p.lat,p.lng)/1609.344;
+
+  @override Widget build(BuildContext context) {
+    if (loading) return const Scaffold(backgroundColor: Color(0xff071a3d), body: Center(child: CircularProgressIndicator(color: Colors.white)));
+    final pages = <Widget>[
+      HomeDashboard(places: places, savedCount: saved.length, visitedCount: visited.length, onTab: (i) => setState(() => tab = i)),
+      NearbyFinderPage(places: places, saved: saved, onSave: toggleSaved),
+      RoutePlanPage(places: places),
+      OfflineAssistantPage(places: places),
+      SavedPlacesPage(places: places, saved: saved, visited: visited, onSave: toggleSaved, onVisit: toggleVisited),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab, backgroundColor: Colors.white, indicatorColor: const Color(0xffdceaff),
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.location_searching), label: 'Nearby'),
+          NavigationDestination(icon: Icon(Icons.route_outlined), selectedIcon: Icon(Icons.route), label: 'Routes'),
+          NavigationDestination(icon: Icon(Icons.smart_toy_outlined), selectedIcon: Icon(Icons.smart_toy), label: 'AI Assistant'),
+          NavigationDestination(icon: Icon(Icons.bookmark_outline), selectedIcon: Icon(Icons.bookmark), label: 'Saved'),
+        ],
+      ),
+    );
   }
-  List<Place> get filtered {
-    final list=places.where((p)=>(category=='All'||p.category==category)&&(query.isEmpty||'${p.name} ${p.borough} ${p.category}'.toLowerCase().contains(query.toLowerCase()))).toList();
-    if(position!=null)list.sort((a,b)=>_distance(a).compareTo(_distance(b)));
-    return list;
-  }
-  Future<void> _persist() async {final p=await SharedPreferences.getInstance();await p.setStringList('saved',saved.toList());await p.setStringList('visited',visited.toList());}
-  Future<void> _toggle(Set<String> set,String id) async {setState(()=>set.contains(id)?set.remove(id):set.add(id));await _persist();}
-  Future<void> _open(String url) async {final u=Uri.parse(url);if(!await launchUrl(u,mode:LaunchMode.externalApplication)&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not open the link.')));}
-  void _walking(Place p){final o=position==null?'': '${position!.latitude},${position!.longitude}/';_open('https://www.google.com/maps/dir/?api=1&origin=$o&destination=${p.lat},${p.lng}&travelmode=walking');}
-  void _food(){final o=position==null?'New York City':'${position!.latitude},${position!.longitude}';_open('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('bakeries street food restaurants near $o')}');}
-  Set<Marker> get markers=>filtered.take(100).map((p)=>Marker(markerId:MarkerId(p.id),position:LatLng(p.lat,p.lng),infoWindow:InfoWindow(title:p.name,snippet:p.category),onTap:()=>_details(p))).toSet();
-  void _details(Place p)=>showModalBottomSheet(context:context,showDragHandle:true,builder:(ctx)=>Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(p.name,style:Theme.of(ctx).textTheme.titleLarge),Text('${p.borough} · ${p.category}'),const SizedBox(height:8),Text(p.description),
-    const SizedBox(height:8),if(position!=null)Text('Approx. straight-line distance: ${_distance(p).toStringAsFixed(1)} miles (not walking-route distance).'),
-    Wrap(spacing:8,children:[OutlinedButton.icon(onPressed:(){Navigator.pop(ctx);_walking(p);},icon:const Icon(Icons.directions_walk),label:const Text('Walking directions')),IconButton(onPressed:()=>_toggle(saved,p.id),icon:Icon(saved.contains(p.id)?Icons.bookmark:Icons.bookmark_border)),IconButton(onPressed:()=>_toggle(visited,p.id),icon:Icon(visited.contains(p.id)?Icons.check_circle:Icons.check_circle_outline))])
-  ])));
-  @override Widget build(BuildContext context){
-    final items=filtered;
-    return Scaffold(appBar:AppBar(title:const Text('Karthik NYC Tour'),actions:[
-      IconButton(tooltip:'My location',onPressed:()=>_locate(),icon:const Icon(Icons.my_location)),
-      IconButton(tooltip:'Map or list',onPressed:()=>setState(()=>mapMode=!mapMode),icon:Icon(mapMode?Icons.list:Icons.map)),
-    ]),body:loading?const Center(child:CircularProgressIndicator()):Column(children:[
-      Card(margin:const EdgeInsets.fromLTRB(12,8,12,4),child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Icon(Icons.cloud_outlined),const SizedBox(width:8),Expanded(child:Text(weather,style:const TextStyle(fontSize:12))),IconButton(onPressed:_loadWeather,icon:const Icon(Icons.refresh))]))),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search attractions, boroughs…',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>query=v))),
-      SizedBox(height:44,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:8),children:['All',...places.map((p)=>p.category).toSet()].map((c)=>Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text(c),selected:category==c,onSelected:(_)=>setState(()=>category=c)))).toList())),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:4),child:Row(children:[Expanded(child:Text('${items.length} places · no result-count cap',style:const TextStyle(fontWeight:FontWeight.w600))),TextButton.icon(onPressed:_food,icon:const Icon(Icons.restaurant),label:const Text('Food & bakeries'))])),
-      Expanded(child:mapMode?GoogleMap(initialCameraPosition:CameraPosition(target:position==null?fallback:LatLng(position!.latitude,position!.longitude),zoom:12),myLocationEnabled:position!=null,myLocationButtonEnabled:true,markers:markers,onMapCreated:(c)=>map=c):ListView.builder(itemCount:items.length,itemBuilder:(ctx,i){
-        final p=items[i]; final d=_distance(p);
-        return Card(margin:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:ListTile(onTap:()=>_details(p),leading:CircleAvatar(child:Text('${i+1}')),title:Text(p.name),subtitle:Text('${p.borough} · ${p.category}${position==null?'':' · ${d.toStringAsFixed(1)} mi straight-line'}'),trailing:Wrap(spacing:0,children:[IconButton(onPressed:()=>_toggle(saved,p.id),icon:Icon(saved.contains(p.id)?Icons.bookmark:Icons.bookmark_border)),IconButton(onPressed:()=>_walking(p),icon:const Icon(Icons.directions_walk))])));
-      })),
-    ]),bottomNavigationBar:NavigationBar(selectedIndex:0,onDestinationSelected:(i){if(i==1){setState(()=>category='All');query='';}else if(i==2){showModalBottomSheet(context:context,builder:(_)=>ListView(children:[ListTile(title:const Text('Saved places'),subtitle:Text('${saved.length} saved')), ...places.where((p)=>saved.contains(p.id)).map((p)=>ListTile(title:Text(p.name),onTap:()=>_details(p)))]));}else if(i==3){showModalBottomSheet(context:context,builder:(_)=>ListView(children:[ListTile(title:const Text('Visited places'),subtitle:Text('${visited.length} visited')),...places.where((p)=>visited.contains(p.id)).map((p)=>ListTile(title:Text(p.name)))]));}},destinations:const [NavigationDestination(icon:Icon(Icons.explore),label:'Explore'),NavigationDestination(icon:Icon(Icons.place),label:'Places'),NavigationDestination(icon:Icon(Icons.bookmark),label:'Saved'),NavigationDestination(icon:Icon(Icons.check_circle),label:'Visited')]));
+}
+
+class SavedPlacesPage extends StatelessWidget {
+  final List<Place> places;
+  final Set<String> saved, visited;
+  final Future<void> Function(Place) onSave, onVisit;
+  const SavedPlacesPage({super.key, required this.places, required this.saved, required this.visited, required this.onSave, required this.onVisit});
+  @override Widget build(BuildContext context) {
+    final list = places.where((p) => saved.contains(p.id) || visited.contains(p.id)).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Saved & visited places')),
+      body: list.isEmpty ? const Center(child: Text('Save attractions or mark them visited to see them here.')) :
+      ListView.builder(padding: const EdgeInsets.all(12), itemCount: list.length, itemBuilder: (context, i) {
+        final p = list[i];
+        return Card(child: ListTile(
+          leading: CircleAvatar(child: Icon(visited.contains(p.id) ? Icons.check : Icons.place)),
+          title: Text(p.name), subtitle: Text('${p.borough} · ${p.category}'),
+          trailing: Wrap(children: [
+            IconButton(onPressed: () => onSave(p), icon: Icon(saved.contains(p.id) ? Icons.bookmark : Icons.bookmark_border)),
+            IconButton(onPressed: () => onVisit(p), icon: Icon(visited.contains(p.id) ? Icons.check_circle : Icons.check_circle_outline)),
+          ]),
+        ));
+      }),
+    );
   }
 }
