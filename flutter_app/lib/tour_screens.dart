@@ -586,16 +586,20 @@ class AstraNycMark extends StatelessWidget {
 
 class HomeDashboard extends StatelessWidget {
   final List<Place> places;
+  final Place startPlace;
   final int savedCount;
   final int visitedCount;
   final ValueChanged<int> onTab;
+  final ValueChanged<Place> onSelectPlace;
 
   const HomeDashboard({
     super.key,
     required this.places,
+    required this.startPlace,
     required this.savedCount,
     required this.visitedCount,
     required this.onTab,
+    required this.onSelectPlace,
   });
 
   @override
@@ -683,6 +687,12 @@ class HomeDashboard extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: NycWeatherCard(place: startPlace),
                 ),
               ),
               SliverPadding(
@@ -776,8 +786,8 @@ class HomeDashboard extends StatelessWidget {
                                   const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${place.borough} · ${place.category}'), const SizedBox(height: 5), admissionBadge(place)]),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => onTab(1),
+                            trailing: const Icon(Icons.directions_walk_rounded),
+                            onTap: () => onSelectPlace(place),
                           ),
                         ),
                     ],
@@ -788,6 +798,182 @@ class HomeDashboard extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+class NycWeatherCard extends StatefulWidget {
+  final Place place;
+  const NycWeatherCard({super.key, required this.place});
+
+  @override
+  State<NycWeatherCard> createState() => _NycWeatherCardState();
+}
+
+class _NycWeatherCardState extends State<NycWeatherCard> {
+  Map<String, dynamic>? weather;
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWeather();
+  }
+
+  @override
+  void didUpdateWidget(covariant NycWeatherCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.place.id != widget.place.id) _loadWeather();
+  }
+
+  Future<void> _loadWeather() async {
+    if (mounted) setState(() { loading = true; error = null; });
+    try {
+      final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
+        'latitude': widget.place.lat.toString(),
+        'longitude': widget.place.lng.toString(),
+        'current': 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+        'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'temperature_unit': 'fahrenheit',
+        'wind_speed_unit': 'mph',
+        'precipitation_unit': 'inch',
+        'timezone': 'America/New_York',
+        'forecast_days': '5',
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        throw Exception('Weather service returned ${response.statusCode}');
+      }
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      if (mounted) setState(() { weather = decoded; loading = false; error = null; });
+    } catch (_) {
+      if (mounted) setState(() { loading = false; error = 'Weather is temporarily unavailable. Check your connection and try again.'; });
+    }
+  }
+
+  String _description(int code) {
+    if (code == 0) return 'Clear sky';
+    if (code <= 3) return 'Partly cloudy';
+    if (code == 45 || code == 48) return 'Foggy';
+    if (code <= 57) return 'Drizzle';
+    if (code <= 67) return 'Rain';
+    if (code <= 77) return 'Snow';
+    if (code <= 82) return 'Rain showers';
+    if (code <= 86) return 'Snow showers';
+    if (code >= 95) return 'Thunderstorms';
+    return 'Variable conditions';
+  }
+
+  IconData _weatherIcon(int code) {
+    if (code == 0) return Icons.wb_sunny_rounded;
+    if (code <= 3) return Icons.cloud_queue_rounded;
+    if (code <= 48) return Icons.cloud_rounded;
+    if (code <= 67 || (code >= 80 && code <= 82)) return Icons.umbrella_rounded;
+    if (code <= 77 || code <= 86) return Icons.ac_unit_rounded;
+    if (code >= 95) return Icons.thunderstorm_rounded;
+    return Icons.cloud_rounded;
+  }
+
+  String _weekday(String value) {
+    final date = DateTime.parse(value);
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return days[date.weekday - 1];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF12345A), Color(0xFF2563A6), Color(0xFF4C83B8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: const [BoxShadow(color: Color(0x2210233F), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      child: loading
+          ? const SizedBox(height: 118, child: Center(child: CircularProgressIndicator(color: Colors.white)))
+          : error != null || weather == null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('NYC WEATHER', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                  const SizedBox(height: 8),
+                  Text(error ?? 'Weather unavailable', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _loadWeather, icon: const Icon(Icons.refresh, color: Colors.white), label: const Text('Retry', style: TextStyle(color: Colors.white)))),
+                ])
+              : _buildWeather(),
+    );
+  }
+
+  Widget _buildWeather() {
+    final current = weather!['current'] as Map<String, dynamic>;
+    final daily = weather!['daily'] as Map<String, dynamic>;
+    final temp = (current['temperature_2m'] as num).round();
+    final feels = (current['apparent_temperature'] as num).round();
+    final code = (current['weather_code'] as num).toInt();
+    final wind = (current['wind_speed_10m'] as num).round();
+    final humidity = (current['relative_humidity_2m'] as num).round();
+    final rain = (current['precipitation'] as num).toDouble();
+    final dates = (daily['time'] as List).cast<String>();
+    final highs = (daily['temperature_2m_max'] as List).cast<num>();
+    final lows = (daily['temperature_2m_min'] as List).cast<num>();
+    final codes = (daily['weather_code'] as List).cast<num>();
+    final rainChance = (daily['precipitation_probability_max'] as List).cast<num>();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('NYC WEATHER', style: TextStyle(color: Color(0xFFFFD166), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+        IconButton(onPressed: _loadWeather, tooltip: 'Refresh weather', visualDensity: VisualDensity.compact, icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 19)),
+      ]),
+      Text('Around ${widget.place.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 11)),
+      const SizedBox(height: 7),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Icon(_weatherIcon(code), color: const Color(0xFFFFD166), size: 48),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$temp°F', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, height: 1)),
+          const SizedBox(height: 4),
+          Text(_description(code), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text('Feels like $feels°F', style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 10)),
+        ])),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 14, runSpacing: 5, children: [
+        _WeatherMetric(icon: Icons.air_rounded, label: '$wind mph wind'),
+        _WeatherMetric(icon: Icons.water_drop_outlined, label: '$humidity% humidity'),
+        _WeatherMetric(icon: Icons.water_drop_outlined, label: '${rain.toStringAsFixed(2)} in rain'),
+      ]),
+      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(color: Color(0x557FFFFFFF), height: 1)),
+      const Text('5-DAY FORECAST', style: TextStyle(color: Color(0xFFFFD166), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      const SizedBox(height: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        for (var i = 0; i < dates.length && i < 5; i++)
+          Expanded(child: Column(children: [
+            Text(i == 0 ? 'Today' : _weekday(dates[i]), style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 9, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Icon(_weatherIcon(codes[i].toInt()), color: const Color(0xFFFFD166), size: 18),
+            const SizedBox(height: 4),
+            Text('${highs[i].round()}°', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            Text('${lows[i].round()}°', style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 9)),
+            Text('${rainChance[i].round()}% rain', style: const TextStyle(color: Color(0xFFDCEBFF), fontSize: 8)),
+          ])),
+      ]),
+      const SizedBox(height: 8),
+      const Text('Forecast by Open-Meteo · internet connection required', style: TextStyle(color: Color(0xFFCFDDF0), fontSize: 8)),
+    ]);
+  }
+}
+
+class _WeatherMetric extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _WeatherMetric({required this.icon, required this.label});
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Icon(icon, color: const Color(0xFFDCEBFF), size: 13),
+    const SizedBox(width: 4),
+    Text(label, style: const TextStyle(color: Colors.white, fontSize: 9)),
+  ]);
 }
 
 class _HomeTile extends StatelessWidget {
@@ -2186,7 +2372,7 @@ class _OfflineAssistantPageState extends State<OfflineAssistantPage> {
       return '${place.name} is in ${place.borough}. ${place.description}';
     }
     if (value.contains('weather')) {
-      return 'A current weather forecast requires an internet weather source. Your attraction catalogue and basic place information remain available offline.';
+      return 'Live NYC weather and a 5-day forecast are available in the weather card on the Home screen when you are online. Weather data is not cached for offline use.';
     }
     return 'I could not match that to the offline NYC catalogue. Try Times Square, Grand Central Terminal, Port Authority, Central Park, 9/11 Memorial or Statue of Liberty.';
   }

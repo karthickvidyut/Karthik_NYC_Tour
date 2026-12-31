@@ -450,9 +450,17 @@ class _TourShellState extends State<TourShell> {
     final pages = <Widget>[
       HomeDashboard(
         places: places,
+        startPlace: places.firstWhere(
+          (place) => place.id == (selectedStartPlaceId ?? places.first.id),
+          orElse: () => places.first,
+        ),
         savedCount: saved.length,
         visitedCount: visited.length,
         onTab: (index) => setState(() => tab = index),
+        onSelectPlace: (place) {
+          _setStartingPlace(place);
+          setState(() => tab = 1);
+        },
       ),
       NearbyFinderPage(
         places: places,
