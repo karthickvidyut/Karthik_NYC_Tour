@@ -8,6 +8,8 @@ class PhotoSpot {
   final String type;
   final String? description;
   const PhotoSpot({required this.name, required this.latitude, required this.longitude, required this.type, this.description});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'type': type, 'description': description};
+  factory PhotoSpot.fromJson(Map<String, dynamic> json) => PhotoSpot(name: json['name'] as String, latitude: (json['latitude'] as num).toDouble(), longitude: (json['longitude'] as num).toDouble(), type: json['type'] as String, description: json['description'] as String?);
 }
 
 /// Finds mapped viewpoints and photo-friendly places using free OSM data.

@@ -10,6 +10,8 @@ class FoodPlace {
   final String? address;
   final String? openingHours;
   const FoodPlace({required this.name, required this.latitude, required this.longitude, required this.category, this.cuisine, this.address, this.openingHours});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'category': category, 'cuisine': cuisine, 'address': address, 'openingHours': openingHours};
+  factory FoodPlace.fromJson(Map<String, dynamic> json) => FoodPlace(name: json['name'] as String, latitude: (json['latitude'] as num).toDouble(), longitude: (json['longitude'] as num).toDouble(), category: json['category'] as String, cuisine: json['cuisine'] as String?, address: json['address'] as String?, openingHours: json['openingHours'] as String?);
 }
 
 /// Nearby restaurants, cafes and fast-food places from OpenStreetMap.

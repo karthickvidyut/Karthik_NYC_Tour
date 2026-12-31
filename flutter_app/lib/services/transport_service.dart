@@ -8,6 +8,8 @@ class TransitStop {
   final String kind;
   final String? operatorName;
   const TransitStop({required this.name, required this.latitude, required this.longitude, required this.kind, this.operatorName});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'kind': kind, 'operatorName': operatorName};
+  factory TransitStop.fromJson(Map<String, dynamic> json) => TransitStop(name: json['name'] as String, latitude: (json['latitude'] as num).toDouble(), longitude: (json['longitude'] as num).toDouble(), kind: json['kind'] as String, operatorName: json['operatorName'] as String?);
 }
 
 /// Finds mapped transit stops. This is discovery information, not live arrivals.

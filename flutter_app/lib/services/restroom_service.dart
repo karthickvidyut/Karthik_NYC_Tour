@@ -11,6 +11,8 @@ class RestroomPlace {
   final String? openingHours;
 
   const RestroomPlace({required this.name, required this.latitude, required this.longitude, this.access, this.fee, this.openingHours});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'access': access, 'fee': fee, 'openingHours': openingHours};
+  factory RestroomPlace.fromJson(Map<String, dynamic> json) => RestroomPlace(name: json['name'] as String, latitude: (json['latitude'] as num).toDouble(), longitude: (json['longitude'] as num).toDouble(), access: json['access'] as String?, fee: json['fee'] as String?, openingHours: json['openingHours'] as String?);
 
   factory RestroomPlace.fromOverpass(Map<String, dynamic> item) {
     final tags = (item['tags'] as Map?)?.cast<String, dynamic>() ?? {};
