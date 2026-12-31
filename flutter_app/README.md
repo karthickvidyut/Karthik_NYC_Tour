@@ -1,79 +1,46 @@
-# Karthik NYC Tour — Flutter migration
+# Karthik NYC Tour — Admission + Walking Map Route Update
 
-This is a Flutter/Dart replacement for the existing Expo/React Native app.
+This package contains complete replacement files for the Flutter app:
+- `lib/main.dart`
+- `lib/tour_screens.dart`
+- `pubspec.yaml`
 
-## Included
-- 101 bundled NYC attraction and hidden-gem records migrated from the repository catalogue.
-- GPS location permission and current location.
-- Search and category filtering, with no fixed result-count cap.
-- Google Maps markers and external Google Maps walking directions.
-- Food/bakery/street-food discovery via Google Maps search.
-- Current weather and same-day high/low/rain chance via Open-Meteo.
-- Saved and visited places persisted on-device.
+Keep your existing project assets, especially `assets/places.json` and `assets/images/nyc_app_icon.png`.
 
-## Important limitations
-- Distances in the list are **straight-line estimates**, not pedestrian route distances. The Google Maps link opens a real walking route for the selected destination.
-- Food search opens Google Maps; it does not yet provide an in-app ranked restaurant database.
-- The bundled catalogue inherits approximate visitor-area coordinates and shared placeholder photo URLs from the existing TypeScript catalogue. Verify coordinates, access, hours, admission, and replace placeholder photos before public release.
-- Weather needs internet. Map tiles and walking directions need internet. Saved/visited lists and bundled catalogue work offline.
-- iOS builds require macOS and Xcode. Android APK builds can be produced using Flutter/Android tooling or a cloud build service.
+## 1. Admission labels
+- Attraction cards and itinerary stop rows now show `FREE ACCESS`, `TICKET REQUIRED`, `FREE / CHECK`, or `CHECK ADMISSION`.
+- Tap/long-press the small admission label to read the admission note.
+- Outdoor public spaces are generally marked free; paid attractions such as observation decks, major museums, zoos, aquariums and selected gardens are marked ticket-required.
+- Some places have mixed access. Examples: the 9/11 outdoor memorial is free but the museum is ticketed; Governors Island is free to enter but ferry fare can apply; the Coney Island boardwalk is free while rides are paid.
+- The app does not hard-code ticket prices because prices, timed-entry rules, resident discounts, free days and special exhibitions change. Always verify the official venue site before visiting. `CHECK ADMISSION` means the entry policy is conditional or not safely classifiable as simply free/paid.
 
-## 1. Install Flutter on Mac
-1. Install Flutter SDK using the official guide: https://docs.flutter.dev/get-started/install/macos
-2. Install Android Studio and its Android SDK: https://developer.android.com/studio
-3. Install Xcode from the Mac App Store for iPhone builds.
-4. Open Terminal and run:
-   ```bash
-   flutter doctor
-   ```
+## 2. Walking route reliability and map interaction
+- The primary route request uses Valhalla pedestrian routing.
+- If Valhalla is unavailable or returns no usable route, the app automatically tries the OpenStreetMap routed-foot service as a second pedestrian-routing provider.
+- On the Nearby map and Routes map, tap a stop pin to open the walking leg from the previous stop. The walking-leg page draws the returned road/path geometry and shows turn-by-turn steps, distance and estimated time.
+- The route is still online-only. If both public routing services are unavailable, the app reports that no route could be loaded rather than drawing a fake straight-line road route.
+- Public community routing and map-tile services have fair-use limits and no uptime guarantee.
 
-## 2. Create the project locally
-Extract this ZIP, open Terminal in the extracted `Karthik_NYC_Tour_Flutter` folder, then run:
+## 3. Existing features retained
+- 2-mile discovery radius and all matching stops (no six-stop cap).
+- Popular streets remain discoverable.
+- Pizza, taco, chai/tea, general food and place-category symbols remain in discovery and map pins.
+- Existing saved/visited and offline catalogue features remain in place.
+
+## Install
+1. Back up your current `lib/main.dart`, `lib/tour_screens.dart`, and `pubspec.yaml`.
+2. Replace those three files with the versions in this ZIP.
+3. Keep your existing `assets` folder.
+4. From the Flutter project folder run:
+
 ```bash
-flutter create --platforms=android,ios .
+flutter clean
 flutter pub get
-```
-The generated platform folders are intentionally not included; Flutter creates them for your installed SDK versions.
-
-## 3. Configure Google Maps
-Create an API key in Google Cloud Console and enable **Maps SDK for Android** and **Maps SDK for iOS**. Restrict the key to your app identifiers and set billing/quotas.
-- Android: add the key as `com.google.android.geo.API_KEY` metadata inside `<application>` in `android/app/src/main/AndroidManifest.xml`.
-- iOS: configure the Google Maps SDK key in `ios/Runner/AppDelegate.swift` following the current Google Maps Flutter setup guide.
-Do not commit an unrestricted production API key to a public repository.
-
-Official setup: https://pub.dev/packages/google_maps_flutter
-
-## 4. Run
-```bash
-flutter run
-```
-
-## 5. Build Android APK
-```bash
+flutter analyze
 flutter build apk --release
 ```
-APK output:
-`build/app/outputs/flutter-apk/app-release.apk`
 
-## 6. Upload to GitHub using Android phone
-1. Open https://github.com/karthickvidyut/Karthik_NYC_Tour
-2. Download this ZIP and extract it on your phone.
-3. In GitHub, create a new folder `flutter_app` (or upload the extracted contents at the repository root if you intend to replace the old app).
-4. Upload `pubspec.yaml`, `README.md`, `lib/`, and `assets/` preserving their folders.
-5. Commit to `main`.
-6. Keep the old Expo files until the Flutter project is successfully built and tested. Then archive/remove the old React Native files in a separate cleanup commit.
-
-Recommended initial repository layout:
-```
-Karthik_NYC_Tour/
-  flutter_app/
-    pubspec.yaml
-    README.md
-    lib/
-      main.dart
-      data/
-      screens/
-    assets/
-      places.json
-```
-If uploaded under `flutter_app/`, run Flutter commands from that directory.
+## Verification notes
+- This package has not been compiled or run through `flutter analyze` here because the Flutter/Dart SDK is not installed in this environment.
+- The secondary route service could not be live-tested from this environment. Both routing providers require internet access on the phone.
+- `userAgentPackageName` is currently `com.example.karthik_nyc_tour`. If your Android application ID is different, update that value to match your existing application ID; do not change the Android application ID or signing configuration as part of this update.
