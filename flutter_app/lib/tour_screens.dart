@@ -722,7 +722,7 @@ class HomeDashboard extends StatelessWidget {
                       title: 'Food discovery',
                       subtitle: 'Nearby food stops',
                       tint: const Color(0xFFFFEEE3),
-                      onTap: () => onTab(5),
+                      onTap: () => onTab(1),
                     ),
                     _HomeTile(
                       icon: Icons.auto_awesome_rounded,
@@ -744,27 +744,6 @@ class HomeDashboard extends StatelessWidget {
                       subtitle: '$savedCount saved · $visitedCount visited',
                       tint: const Color(0xFFFFF4D9),
                       onTap: () => onTab(4),
-                    ),
-                    _HomeTile(
-                      icon: Icons.camera_alt_outlined,
-                      title: 'Photo spots',
-                      subtitle: 'Scenic locations & light tips',
-                      tint: const Color(0xFFECE7FF),
-                      onTap: () => onTab(5),
-                    ),
-                    _HomeTile(
-                      icon: Icons.wc_outlined,
-                      title: 'Public restrooms',
-                      subtitle: 'Mapped nearby facilities',
-                      tint: const Color(0xFFE1F5F2),
-                      onTap: () => onTab(5),
-                    ),
-                    _HomeTile(
-                      icon: Icons.train_outlined,
-                      title: 'Public transport',
-                      subtitle: 'Nearby stations & official links',
-                      tint: const Color(0xFFFFE9E7),
-                      onTap: () => onTab(5),
                     ),
                   ],
                 ),
@@ -1812,16 +1791,25 @@ class _TourMap extends StatefulWidget {
 
 class _TourMapState extends State<_TourMap> {
   final MapController controller = MapController();
+  bool _mapReady = false;
 
   @override
   void didUpdateWidget(covariant _TourMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.fitAll && widget.places.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+    if (_mapReady && widget.fitAll && widget.places.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mapReady) _fit();
+      });
     }
   }
 
+  void _handleMapReady() {
+    _mapReady = true;
+    _fit();
+  }
+
   void _fit() {
+    if (!_mapReady) return;
     final points = <LatLng>[
       ...widget.places.map((place) => LatLng(place.lat, place.lng)),
       if (widget.destination != null) LatLng(widget.destination!.lat, widget.destination!.lng),
@@ -1853,7 +1841,7 @@ class _TourMapState extends State<_TourMap> {
         options: MapOptions(
           initialCenter: LatLng(widget.source.lat, widget.source.lng),
           initialZoom: 14,
-          onMapReady: _fit,
+          onMapReady: _handleMapReady,
         ),
         children: [
           TileLayer(
@@ -2050,6 +2038,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
   String? routeError;
   int routeRequest = 0;
   int activeStopIndex = 1;
+  final Map<int, WalkingRoute> routeCache = <int, WalkingRoute>{};
 
   @override
   void initState() {
@@ -2085,6 +2074,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
         start = next;
         orderedStops = _sequence(start);
         activeRoute = null;
+        routeCache.clear();
         routeError = null;
         routeLoading = false;
         routeRequest++;
@@ -2131,6 +2121,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
       }
       setState(() {
         activeRoute = route;
+        routeCache[destinationIndex] = route;
         routeLoading = false;
       });
     } catch (_) {
@@ -2161,6 +2152,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
       start = next;
       orderedStops = _sequence(start);
       activeRoute = null;
+      routeCache.clear();
       routeError = null;
       routeLoading = false;
       routeRequest++;
@@ -2297,6 +2289,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
                       index: index,
                       place: orderedStops[index],
                       previous: index == 0 ? null : orderedStops[index - 1],
+                      actualRoute: routeCache[index],
                       onTap: index == 0 ? null : () => _loadLeg(index),
                     ),
                 ],
@@ -2346,18 +2339,25 @@ class _RouteStopTile extends StatelessWidget {
   final int index;
   final Place place;
   final Place? previous;
+  final WalkingRoute? actualRoute;
   final VoidCallback? onTap;
 
   const _RouteStopTile({
     required this.index,
     required this.place,
     required this.previous,
+    required this.actualRoute,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final double miles = previous == null ? 0.0 : milesBetween(previous!, place) * 1.25;
+    final legText = index == 0
+        ? 'START · ${place.borough}'
+        : actualRoute != null
+            ? 'From ${previous!.name} · ${actualRoute!.miles.toStringAsFixed(2)} mi · ${actualRoute!.minutes} min walking'
+            : 'From ${previous!.name} · approx. ${miles.toStringAsFixed(1)} mi · ${_estimatedMinutes(miles)} min';
     return Card(
       child: ListTile(
         leading: CircleAvatar(
@@ -2369,7 +2369,7 @@ class _RouteStopTile extends StatelessWidget {
           place.name,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(index == 0 ? 'START · ${place.borough}' : 'From ${previous!.name} · approx. ${miles.toStringAsFixed(1)} mi · ${_estimatedMinutes(miles)} min', maxLines: 2, overflow: TextOverflow.ellipsis), const SizedBox(height: 5), admissionBadge(place)]),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(legText, maxLines: 2, overflow: TextOverflow.ellipsis), const SizedBox(height: 5), admissionBadge(place)]),
         trailing: index == 0
             ? null
             : IconButton(
