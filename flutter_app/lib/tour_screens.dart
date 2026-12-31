@@ -847,6 +847,12 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
   bool mapMode = false;
   bool showFood = true;
   bool selectionMode = false;
+  bool mapRouteLoading = false;
+  WalkingRoute? mapRoute;
+  String? mapRouteError;
+  String? mapRouteSourceName;
+  String? mapRouteDestinationName;
+  int _mapRouteRequest = 0;
   final Set<String> selected = {};
 
   @override
@@ -884,6 +890,51 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
       ? nearby.where((place) => selected.contains(place.id)).toList()
       : nearby;
 
+  Future<void> _loadMapRoute(List<Place> stops, int destinationIndex) async {
+    if (destinationIndex <= 0 || destinationIndex >= stops.length) return;
+    final source = stops[destinationIndex - 1];
+    final destination = stops[destinationIndex];
+    final request = ++_mapRouteRequest;
+    setState(() {
+      mapRouteLoading = true;
+      mapRoute = null;
+      mapRouteError = null;
+      mapRouteSourceName = source.name;
+      mapRouteDestinationName = destination.name;
+    });
+    try {
+      final result = await fetchWalkingRoute(source, destination);
+      if (!mounted || request != _mapRouteRequest) return;
+      if (result.points.length < 2) {
+        throw Exception('The routing service returned no drawable walking path.');
+      }
+      setState(() {
+        mapRoute = result;
+        mapRouteLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || request != _mapRouteRequest) return;
+      setState(() {
+        mapRouteError = error.toString();
+        mapRouteLoading = false;
+      });
+    }
+  }
+
+  void _toggleMapMode(List<Place> stops) {
+    final next = !mapMode;
+    setState(() {
+      mapMode = next;
+      mapRoute = null;
+      mapRouteError = null;
+      mapRouteLoading = false;
+      _mapRouteRequest++;
+    });
+    if (next && stops.length > 1) {
+      _loadMapRoute(stops, 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = nearby;
@@ -894,7 +945,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
         actions: [
           IconButton(
             tooltip: mapMode ? 'Show list' : 'Show street map',
-            onPressed: () => setState(() => mapMode = !mapMode),
+            onPressed: () => _toggleMapMode(stops),
             icon: Icon(mapMode ? Icons.list_alt : Icons.map_outlined),
           ),
         ],
@@ -925,6 +976,10 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                   start = widget.places.firstWhere((place) => place.id == id);
                   selected.clear();
                   selectionMode = false;
+                  mapRoute = null;
+                  mapRouteError = null;
+                  mapRouteLoading = false;
+                  _mapRouteRequest++;
                 });
               },
             ),
@@ -962,15 +1017,57 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                       style: TextStyle(color: _muted, fontSize: 11),
                     ),
                   ),
+                  if (mapRouteLoading)
+                    const LinearProgressIndicator(minHeight: 3),
+                  if (mapRoute != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        child: ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.route, color: _blue),
+                          title: Text(
+                            '${mapRouteSourceName ?? 'Previous stop'} → ${mapRouteDestinationName ?? 'Selected stop'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                          ),
+                          subtitle: Text(
+                            '${mapRoute!.miles.toStringAsFixed(2)} mi · ${mapRoute!.minutes} min walking',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Turn-by-turn directions',
+                            icon: const Icon(Icons.directions_walk, color: _blue),
+                            onPressed: () {
+                              final index = stops.indexWhere((p) => p.name == mapRouteDestinationName);
+                              if (index > 0) _showLeg(context, stops[index - 1], stops[index]);
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (mapRouteError != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                      child: Text(
+                        'Walking line unavailable. Tap another stop or retry. $mapRouteError',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _orange, fontSize: 10),
+                      ),
+                    ),
                   Expanded(
                     child: _TourMap(
                       places: stops,
                       source: start,
-                      destination: stops.length > 1 ? stops.last : null,
+                      destination: null,
+                      routePoints: mapRoute?.points ?? const [],
                       fitAll: true,
                       onPlaceTap: (index) {
                         if (index > 0 && index < stops.length) {
-                          _showLeg(context, stops[index - 1], stops[index]);
+                          _loadMapRoute(stops, index);
                         }
                       },
                     ),
@@ -1003,6 +1100,10 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                           } else {
                             selected.remove(list[index].id);
                           }
+                          mapRoute = null;
+                          mapRouteError = null;
+                          mapRouteLoading = false;
+                          _mapRouteRequest++;
                         });
                       },
                       onSave: () => widget.onSave(list[index]),
@@ -1049,7 +1150,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => setState(() => mapMode = !mapMode),
+        onPressed: () => _toggleMapMode(stops),
         icon: Icon(mapMode ? Icons.list_alt : Icons.map),
         label: Text(mapMode ? 'Show list' : 'Show street map'),
       ),
