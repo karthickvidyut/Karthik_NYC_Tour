@@ -19,7 +19,7 @@ class FoodService {
   static const _endpoint = 'https://overpass-api.de/api/interpreter';
 
   Future<List<FoodPlace>> findNearby({required double latitude, required double longitude, int radiusMeters = 2000}) async {
-    final query = '[out:json][timeout:25];(node["amenity"~"^(restaurant|cafe|fast_food|food_court)$"](around:$radiusMeters,$latitude,$longitude);way["amenity"~"^(restaurant|cafe|fast_food|food_court)$"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final query = '[out:json][timeout:25];(node["amenity"~"^(restaurant|cafe|fast_food|food_court)\$"](around:$radiusMeters,$latitude,$longitude);way["amenity"~"^(restaurant|cafe|fast_food|food_court)\$"](around:$radiusMeters,$latitude,$longitude););out center tags;';
     final response = await http.post(Uri.parse(_endpoint), body: {'data': query}).timeout(const Duration(seconds: 35));
     if (response.statusCode != 200) throw Exception('Food search failed (${response.statusCode}).');
     final elements = (jsonDecode(response.body)['elements'] as List? ?? const []);
