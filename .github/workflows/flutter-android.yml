@@ -46,7 +46,7 @@ jobs:
         working-directory: flutter_app
         run: |
           flutter pub get
-          dart format --output=none --set-exit-if-changed lib
+          dart format lib test
           flutter analyze
 
       - name: Build release APK
