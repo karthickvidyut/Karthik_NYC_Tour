@@ -47,6 +47,62 @@ bool isFood(Place place) =>
       'Union Square',
     }.contains(place.name);
 
+// Small category symbols used consistently in the discovery list and map.
+String _foodKind(Place place) {
+  final value = '${place.name} ${place.category} ${place.description}'.toLowerCase();
+  if (RegExp(r'\bpizza\b|pizzeria').hasMatch(value)) return 'pizza';
+  if (RegExp(r'\btaco\b|taqueria|mexican').hasMatch(value)) return 'taco';
+  if (RegExp(r'\bchai\b|tea shop|tea house|bubble tea').hasMatch(value)) {
+    return 'chai';
+  }
+  return 'food';
+}
+
+IconData placeSymbol(Place place) {
+  if (isFood(place)) {
+    switch (_foodKind(place)) {
+      case 'pizza':
+        return Icons.local_pizza_rounded;
+      case 'taco':
+        return Icons.lunch_dining_rounded;
+      case 'chai':
+        return Icons.emoji_food_beverage_rounded;
+      default:
+        return Icons.restaurant_rounded;
+    }
+  }
+  final value = place.category.toLowerCase();
+  if (value.contains('street')) return Icons.signpost_rounded;
+  if (value.contains('museum') || value.contains('gallery')) return Icons.museum_rounded;
+  if (value.contains('park') || value.contains('garden')) return Icons.park_rounded;
+  if (value.contains('view') || value.contains('observation') || value.contains('tower')) {
+    return Icons.visibility_rounded;
+  }
+  if (value.contains('church') || value.contains('religious')) return Icons.church_rounded;
+  if (value.contains('transport') || value.contains('station')) return Icons.train_rounded;
+  if (value.contains('shopping') || value.contains('store')) return Icons.shopping_bag_rounded;
+  return Icons.place_rounded;
+}
+
+Color placeSymbolColor(Place place) {
+  if (isFood(place)) {
+    switch (_foodKind(place)) {
+      case 'pizza':
+        return const Color(0xFFEA580C);
+      case 'taco':
+        return const Color(0xFFB7791F);
+      case 'chai':
+        return const Color(0xFF8B5E3C);
+      default:
+        return const Color(0xFFDB6B32);
+    }
+  }
+  if (place.category.toLowerCase().contains('street')) {
+    return const Color(0xFF7C3AED);
+  }
+  return _blue;
+}
+
 int _estimatedMinutes(double miles) =>
     math.max(1, (miles / 3 * 60).round()).toInt();
 
@@ -58,16 +114,136 @@ Future<void> _openOsmDirections(Place source, Place destination) async {
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
+class WalkingStep {
+  final String instruction;
+  final String street;
+  final double miles;
+  final int minutes;
+  final int maneuverType;
+
+  const WalkingStep({
+    required this.instruction,
+    required this.street,
+    required this.miles,
+    required this.minutes,
+    required this.maneuverType,
+  });
+
+  IconData get icon {
+    switch (maneuverType) {
+      case 1:
+      case 2:
+      case 3:
+        return Icons.directions_walk_rounded;
+      case 4:
+      case 5:
+      case 6:
+        return Icons.flag_rounded;
+      case 9:
+      case 10:
+      case 11:
+      case 17:
+      case 19:
+      case 22:
+        return Icons.turn_right_rounded;
+      case 12:
+        return Icons.u_turn_right_rounded;
+      case 13:
+      case 14:
+      case 15:
+      case 16:
+      case 18:
+      case 20:
+      case 23:
+        return Icons.turn_left_rounded;
+      default:
+        return Icons.straight_rounded;
+    }
+  }
+}
+
 class WalkingRoute {
   final List<LatLng> points;
   final double miles;
   final int minutes;
+  final List<WalkingStep> steps;
 
   const WalkingRoute({
     required this.points,
     required this.miles,
     required this.minutes,
+    this.steps = const [],
   });
+}
+
+String _fallbackManeuverInstruction(int type, String street) {
+  final road = street.isEmpty ? 'the route' : street;
+  switch (type) {
+    case 1:
+    case 2:
+    case 3:
+      return 'Start walking on $road';
+    case 4:
+    case 5:
+    case 6:
+      return 'Arrive at your destination';
+    case 9:
+      return 'Bear slightly right onto $road';
+    case 10:
+    case 17:
+    case 19:
+    case 22:
+      return 'Turn right onto $road';
+    case 11:
+      return 'Turn sharply right onto $road';
+    case 12:
+      return 'Make a U-turn';
+    case 13:
+      return 'Turn sharply left onto $road';
+    case 14:
+    case 16:
+    case 18:
+    case 20:
+    case 23:
+      return 'Turn left onto $road';
+    case 15:
+      return 'Bear slightly left onto $road';
+    case 24:
+      return 'Merge onto $road';
+    case 25:
+    case 26:
+      return 'Continue through the roundabout';
+    default:
+      return 'Continue along $road';
+  }
+}
+
+List<WalkingStep> _parseWalkingSteps(List<dynamic>? rawSteps) {
+  if (rawSteps == null) return const [];
+  final steps = <WalkingStep>[];
+  for (final raw in rawSteps) {
+    if (raw is! Map<String, dynamic>) continue;
+    final streetNames = (raw['street_names'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .toList();
+    final street = streetNames.join(' / ');
+    final type = (raw['type'] as num?)?.toInt() ?? 8;
+    final length = (raw['length'] as num?)?.toDouble() ?? 0;
+    final seconds = (raw['time'] as num?)?.toDouble() ?? 0;
+    var instruction = (raw['instruction'] as String? ?? '').trim();
+    if (instruction.isEmpty || instruction.toLowerCase().contains('unnamed road')) {
+      instruction = _fallbackManeuverInstruction(type, street);
+    }
+    steps.add(WalkingStep(
+      instruction: instruction,
+      street: street,
+      miles: length,
+      minutes: (seconds / 60).round(),
+      maneuverType: type,
+    ));
+  }
+  return steps;
 }
 
 Future<WalkingRoute> fetchWalkingRoute(Place source, Place destination) async {
@@ -107,11 +283,13 @@ Future<WalkingRoute> fetchWalkingRoute(Place source, Place destination) async {
   final summary = leg['summary'] as Map<String, dynamic>? ?? {};
   final lengthMiles = (summary['length'] as num?)?.toDouble() ?? 0;
   final seconds = (summary['time'] as num?)?.toDouble() ?? 0;
+  final maneuvers = leg['maneuvers'] as List<dynamic>?;
 
   return WalkingRoute(
     points: _decodePolyline6(shape),
     miles: lengthMiles,
     minutes: math.max(1, (seconds / 60).round()).toInt(),
+    steps: _parseWalkingSteps(maneuvers),
   );
 }
 
@@ -349,29 +527,37 @@ class HomeDashboard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'POPULAR STARTING POINTS',
+                        'ALL NYC ATTRACTIONS & POPULAR STREETS',
                         style: TextStyle(
                           color: _navy,
                           fontWeight: FontWeight.w900,
                           letterSpacing: .7,
                         ),
                       ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '${places.length} places available · choose a start in Nearby to see every matching stop within 2 miles',
+                        style: const TextStyle(color: _muted, fontSize: 11),
+                      ),
                       const SizedBox(height: 8),
-                      for (final name in [
-                        'Port Authority Bus Terminal',
-                        'Grand Central Terminal',
-                        'Times Square',
-                        '9/11 Memorial & Museum',
-                        'Statue of Liberty',
-                      ])
+                      for (final place in places)
                         Card(
                           child: ListTile(
-                            leading: const Icon(Icons.place, color: _blue),
+                            leading: CircleAvatar(
+                              radius: 17,
+                              backgroundColor: placeSymbolColor(place).withOpacity(.12),
+                              child: Icon(
+                                placeSymbol(place),
+                                size: 18,
+                                color: placeSymbolColor(place),
+                              ),
+                            ),
                             title: Text(
-                              name,
+                              place.name,
                               style:
                                   const TextStyle(fontWeight: FontWeight.w700),
                             ),
+                            subtitle: Text('${place.borough} · ${place.category}'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => onTab(1),
                           ),
@@ -480,6 +666,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
       );
 
   List<Place> get nearby {
+    // Include every catalogue place within 2 miles; there is no stop-count cap.
     final pool = widget.places
         .where((place) =>
             place.id != start.id && milesBetween(start, place) <= 2)
@@ -619,9 +806,13 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                     ))
                       Card(
                         child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFFFEEE3),
-                            child: Icon(Icons.restaurant, color: _orange),
+                          leading: CircleAvatar(
+                            backgroundColor: placeSymbolColor(food).withOpacity(.13),
+                            child: Icon(
+                              placeSymbol(food),
+                              color: placeSymbolColor(food),
+                              size: 19,
+                            ),
                           ),
                           title: Text(food.name),
                           subtitle: const Text('Food suggestion near your start'),
@@ -699,9 +890,9 @@ class _NearbyStopTile extends StatelessWidget {
         children: [
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: const Color(0xFFE5F0FF),
-              foregroundColor: _blue,
-              child: Text('$number'),
+              backgroundColor: placeSymbolColor(place).withOpacity(.13),
+              foregroundColor: placeSymbolColor(place),
+              child: Icon(placeSymbol(place), size: 18),
             ),
             title: Text(
               place.name,
@@ -874,14 +1065,57 @@ class _WalkingLegPageState extends State<WalkingLegPage> {
                 ),
               ),
             ),
-            Expanded(
+            SizedBox(
+              height: 250,
               child: _TourMap(
-                places: [widget.source, widget.destination],
+                places: [widget.source],
                 source: widget.source,
                 destination: widget.destination,
                 routePoints: route?.points ?? const [],
                 fitAll: true,
               ),
+            ),
+            Expanded(
+              child: route == null || route!.steps.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Turn-by-turn steps will appear when the online route is available.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _muted),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                      itemCount: route!.steps.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final step = route!.steps[index];
+                        final distance = step.miles < 0.1
+                            ? '${(step.miles * 5280).round()} ft'
+                            : '${step.miles.toStringAsFixed(2)} mi';
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          leading: CircleAvatar(
+                            radius: 17,
+                            backgroundColor: const Color(0xFFEAF1FF),
+                            child: Icon(step.icon, color: _blue, size: 19),
+                          ),
+                          title: Text(
+                            step.instruction,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: step.street.isEmpty ? null : Text(
+                            step.street,
+                            style: const TextStyle(fontSize: 11, color: _muted),
+                          ),
+                          trailing: Text(
+                            distance,
+                            style: const TextStyle(fontSize: 11, color: _muted),
+                          ),
+                        );
+                      },
+                    ),
             ),
             SafeArea(
               top: false,
@@ -1028,7 +1262,10 @@ class _TourMapState extends State<_TourMap> {
   }
 
   @override
-  Widget build(BuildContext context) => FlutterMap(
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          FlutterMap(
         mapController: controller,
         options: MapOptions(
           initialCenter: LatLng(widget.source.lat, widget.source.lng),
@@ -1059,11 +1296,12 @@ class _TourMapState extends State<_TourMap> {
                     widget.places[index].lat,
                     widget.places[index].lng,
                   ),
-                  width: 46,
-                  height: 54,
+                  width: 146,
+                  height: 42,
                   child: _MapPin(
-                    label: index == 0 ? 'S' : '$index',
-                    color: index == 0 ? _green : _blue,
+                    label: _shortMapLabel(widget.places[index].name),
+                    icon: placeSymbol(widget.places[index]),
+                    color: index == 0 ? _green : placeSymbolColor(widget.places[index]),
                   ),
                 ),
               if (widget.destination != null)
@@ -1072,33 +1310,97 @@ class _TourMapState extends State<_TourMap> {
                     widget.destination!.lat,
                     widget.destination!.lng,
                   ),
-                  width: 46,
-                  height: 54,
-                  child: const _MapPin(label: 'D', color: _orange),
+                  width: 146,
+                  height: 42,
+                  child: _MapPin(
+                    label: _shortMapLabel(widget.destination!.name),
+                    icon: placeSymbol(widget.destination!),
+                    color: _orange,
+                  ),
                 ),
             ],
           ),
-          const RichAttributionWidget(
-            attributions: [
-              TextSourceAttribution('© OpenStreetMap contributors'),
-            ],
+        ],
+      ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  color: Colors.white.withOpacity(.94),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 5,
+                      children: const [
+                        _LegendItem(icon: Icons.local_pizza_rounded, label: 'Pizza', color: Color(0xFFEA580C)),
+                        _LegendItem(icon: Icons.lunch_dining_rounded, label: 'Taco', color: Color(0xFFB7791F)),
+                        _LegendItem(icon: Icons.emoji_food_beverage_rounded, label: 'Chai', color: Color(0xFF8B5E3C)),
+                        _LegendItem(icon: Icons.restaurant_rounded, label: 'Food', color: Color(0xFFDB6B32)),
+                        _LegendItem(icon: Icons.signpost_rounded, label: 'Street', color: Color(0xFF7C3AED)),
+                        _LegendItem(icon: Icons.place_rounded, label: 'Attraction', color: _blue),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       );
 }
 
-class _MapPin extends StatelessWidget {
+class _LegendItem extends StatelessWidget {
+  final IconData icon;
   final String label;
   final Color color;
 
-  const _MapPin({required this.label, required this.color});
+  const _LegendItem({required this.icon, required this.label, required this.color});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 3),
+          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+        ],
+      );
+}
+
+String _shortMapLabel(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  if (name.length <= 19) return name;
+  if (words.length > 1) {
+    final shortened = words.take(2).join(' ');
+    return shortened.length <= 19 ? shortened : '${name.substring(0, 16)}…';
+  }
+  return '${name.substring(0, 16)}…';
+}
+
+class _MapPin extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  const _MapPin({
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
@@ -1108,19 +1410,35 @@ class _MapPin extends StatelessWidget {
               ],
             ),
             alignment: Alignment.center,
-            child: Text(
-              label,
-              style: const TextStyle(
+            child: Icon(icon, color: Colors.white, size: 17),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+              decoration: BoxDecoration(
                 color: Colors.white,
-                fontWeight: FontWeight.w900,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: color, width: 1.2),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x22000000), blurRadius: 4),
+                ],
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF10233F),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
-          Container(width: 3, height: 12, color: color),
         ],
       );
 }
-
 class RoutePlanPage extends StatefulWidget {
   final List<Place> places;
 
@@ -1149,6 +1467,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
   }
 
   List<Place> _sequence(Place source) {
+    // Include every catalogue place within 2 miles; there is no stop-count cap.
     final pool = widget.places
         .where((place) =>
             place.id != source.id && milesBetween(source, place) <= 2)
