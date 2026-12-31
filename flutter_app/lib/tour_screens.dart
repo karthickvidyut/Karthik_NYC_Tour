@@ -103,6 +103,127 @@ Color placeSymbolColor(Place place) {
   return _blue;
 }
 
+enum AdmissionKind { free, ticket, conditional }
+
+class AdmissionInfo {
+  final AdmissionKind kind;
+  final String label;
+  final String note;
+  const AdmissionInfo(this.kind, this.label, this.note);
+}
+
+AdmissionInfo admissionInfo(Place place) {
+  final name = place.name.toLowerCase();
+  final category = place.category.toLowerCase();
+  const ticketPlaces = {
+    'statue of liberty', 'ellis island museum', 'empire state building',
+    'top of the rock', 'one world observatory', 'summit one vanderbilt',
+    'edge at hudson yards', 'metropolitan museum of art',
+    'american museum of natural history', 'museum of modern art',
+    'intrepid museum', 'solomon r. guggenheim museum',
+    'brooklyn museum', 'brooklyn botanic garden', 'prospect park zoo',
+    'queens museum',
+    'bronx zoo', 'central park zoo', 'queens zoo', 'staten island zoo',
+    'new york aquarium', 'new york botanical garden', 'wave hill',
+    'the cloisters', 'noguchi museum', 'museum of the moving image',
+    'louis armstrong house museum', 'morris-jumel mansion',
+    'jane\'s carousel', 'snug harbor cultural center & botanical garden',
+    'chinese scholar\'s garden',
+  };
+  const conditionalPlaces = {
+    '9/11 memorial & museum': 'The outdoor memorial is free; the museum requires a ticket.',
+    'queens botanical garden': 'Grounds access and special exhibits may have different fees; check current admission.',
+    'governors island': 'Island access is free; ferry fare may apply depending on operator and sailing.',
+    'green-wood cemetery': 'Self-guided grounds access is generally free; tours and programs may be paid.',
+    'hamilton grange national memorial': 'Free admission; timed entry or tour availability may apply.',
+    'african burial ground national monument': 'Free admission; check visitor-center hours.',
+    'old stone house': 'Admission may be donation-based or vary by exhibition and opening day.',
+    'city hall park': 'Park is free; City Hall tours require advance reservation.',
+    'pier 17 rooftop': 'Public access can vary by event; some events require tickets.',
+    'coney island boardwalk': 'Boardwalk and beach are free; amusement rides and attractions are paid.',
+    'rockaway beach': 'Beach access is free; seasonal facilities and activities may cost extra.',
+    'the high line': 'Free public access; some special programs are ticketed.',
+    'little island': 'General park access is free; special events may be ticketed.',
+    'snug harbor cultural center & botanical garden': 'Grounds are generally free; some gardens, museums and events require tickets.',
+    'four freedoms park': 'Park admission is free; check seasonal opening and access notices.',
+    'roosevelt island': 'Waterfront access is free; the tram/subway requires transit fare.',
+    'the battery': 'Park access is free; ferry tickets are separate.',
+    'fraunces tavern': 'The museum requires a ticket; the restaurant and bar do not require a museum ticket.',
+    'brooklyn museum': 'General admission applies; special pricing and free/discounted eligibility may apply to some visitors.',
+    'queens museum': 'Admission is pay-what-you-wish/suggested contribution; check current exhibitions and policies.',
+  };
+  if (name in conditionalPlaces) {
+    return AdmissionInfo(AdmissionKind.conditional, 'FREE / CHECK', conditionalPlaces[name]);
+  }
+  if (name in ticketPlaces || category.contains('observation deck') || category.contains('zoo') || category.contains('aquarium')) {
+    var note = 'Paid admission is normally required. Check the official venue site for current prices, dates and discounts.';
+    if (name == 'metropolitan museum of art') {
+      note = 'General admission is paid. New York State residents and NY/NJ/CT students may qualify for pay-what-you-wish admission; eligibility rules apply.';
+    } else if (name == 'bronx zoo') {
+      note = 'Date-specific admission ticket is normally required. Free Wednesday admission may be available with an advance reservation.';
+    } else if (name == 'central park zoo' || name == 'new york aquarium') {
+      note = 'Date-specific tickets are normally required. Check the official ticket page for free-day reservations and current prices.';
+    } else if (name == 'new york botanical garden') {
+      note = 'A ticket is normally required. Some free/discounted grounds-access periods apply; eligibility and hours vary.';
+    }
+    return AdmissionInfo(AdmissionKind.ticket, 'TICKET REQUIRED', note);
+  }
+  if (category.contains('museum') || category.contains('garden') || category.contains('historic site')) {
+    return const AdmissionInfo(AdmissionKind.conditional, 'CHECK ADMISSION', 'Admission rules vary by venue, exhibition, tour or visitor eligibility. Check the official venue site before visiting.');
+  }
+  return const AdmissionInfo(AdmissionKind.free, 'FREE ACCESS', 'Public outdoor access is generally free. Food, transport, tours, rentals and special events may cost extra.');
+}
+
+String? officialAdmissionUrl(Place place) {
+  switch (place.name.toLowerCase()) {
+    case 'empire state building': return 'https://www.esbnyc.com/';
+    case 'metropolitan museum of art': return 'https://www.metmuseum.org/plan-your-visit';
+    case 'museum of modern art': return 'https://www.moma.org/visit/';
+    case 'solomon r. guggenheim museum': return 'https://www.guggenheim.org/plan-your-visit';
+    case 'bronx zoo': return 'https://bronxzoo.com/plan-your-visit/hours-and-rates';
+    case 'central park zoo': return 'https://centralparkzoo.com/shop/ticket-options';
+    case 'new york aquarium': return 'https://nyaquarium.com/shop/ticket-options';
+    case 'new york botanical garden': return 'https://www.nybg.org/visit/admission';
+    case '9/11 memorial & museum': return 'https://www.911memorial.org/visit/museum';
+    default: return null;
+  }
+}
+
+Widget admissionBadge(Place place) {
+  final info = admissionInfo(place);
+  final color = switch (info.kind) {
+    AdmissionKind.free => _green,
+    AdmissionKind.ticket => _orange,
+    AdmissionKind.conditional => const Color(0xFF9A6700),
+  };
+  final url = officialAdmissionUrl(place);
+  return Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    children: [
+      Tooltip(
+        message: info.note,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          decoration: BoxDecoration(
+            color: color.withOpacity(.10),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(info.label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900)),
+        ),
+      ),
+      if (url != null)
+        InkWell(
+          onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 3),
+            child: Text('Official tickets / info', style: TextStyle(color: _blue, fontSize: 9, fontWeight: FontWeight.w800, decoration: TextDecoration.underline)),
+          ),
+        ),
+    ],
+  );
+}
+
 int _estimatedMinutes(double miles) =>
     math.max(1, (miles / 3 * 60).round()).toInt();
 
@@ -247,50 +368,120 @@ List<WalkingStep> _parseWalkingSteps(List<dynamic>? rawSteps) {
 }
 
 Future<WalkingRoute> fetchWalkingRoute(Place source, Place destination) async {
-  final response = await http
-      .post(
-        Uri.parse(_valhallaUrl),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'locations': [
-            {'lat': source.lat, 'lon': source.lng},
-            {'lat': destination.lat, 'lon': destination.lng},
-          ],
-          'costing': 'pedestrian',
-          'units': 'miles',
-          'shape_format': 'polyline6',
-        }),
-      )
-      .timeout(const Duration(seconds: 25));
-
-  if (response.statusCode != 200) {
-    throw Exception('Routing service returned ${response.statusCode}.');
+  Object? firstError;
+  try {
+    final response = await http.post(
+      Uri.parse(_valhallaUrl),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'User-Agent': 'KarthikNYCTour/1.1 (walking directions)',
+      },
+      body: jsonEncode({
+        'locations': [
+          {'lat': source.lat, 'lon': source.lng},
+          {'lat': destination.lat, 'lon': destination.lng},
+        ],
+        'costing': 'pedestrian',
+        'units': 'miles',
+        'shape_format': 'polyline6',
+      }),
+    ).timeout(const Duration(seconds: 18));
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final trip = data['trip'] as Map<String, dynamic>?;
+      final legs = trip?['legs'] as List<dynamic>?;
+      if (legs != null && legs.isNotEmpty) {
+        final leg = legs.first as Map<String, dynamic>;
+        final shape = leg['shape'] as String?;
+        if (shape != null && shape.isNotEmpty) {
+          final summary = leg['summary'] as Map<String, dynamic>? ?? {};
+          final length = (summary['length'] as num?)?.toDouble() ?? 0;
+          final seconds = (summary['time'] as num?)?.toDouble() ?? 0;
+          return WalkingRoute(
+            points: _decodePolyline6(shape),
+            miles: length,
+            minutes: math.max(1, (seconds / 60).round()).toInt(),
+            steps: _parseWalkingSteps(leg['maneuvers'] as List<dynamic>?),
+          );
+        }
+      }
+      firstError = Exception('The primary routing service returned no usable route.');
+    } else {
+      firstError = Exception('Primary routing service returned ${response.statusCode}.');
+    }
+  } catch (error) {
+    firstError = error;
   }
 
-  final data = jsonDecode(response.body) as Map<String, dynamic>;
-  final trip = data['trip'] as Map<String, dynamic>?;
-  final legs = trip?['legs'] as List<dynamic>?;
-  if (legs == null || legs.isEmpty) {
-    throw Exception('No pedestrian route was returned for these locations.');
+  // Independent public pedestrian-routing fallback (OSM routing.openstreetmap.de).
+  try {
+    final coordinates = '${source.lng},${source.lat};${destination.lng},${destination.lat}';
+    final uri = Uri.parse('https://routing.openstreetmap.de/routed-foot/route/v1/driving/$coordinates')
+        .replace(queryParameters: {
+          'overview': 'full',
+          'steps': 'true',
+          'geometries': 'polyline6',
+          'alternatives': 'false',
+        });
+    final response = await http.get(uri, headers: const {
+      'Accept': 'application/json',
+      'User-Agent': 'KarthikNYCTour/1.1 (walking directions)',
+    }).timeout(const Duration(seconds: 25));
+    if (response.statusCode != 200) {
+      throw Exception('Backup walking service returned ${response.statusCode}.');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final routes = data['routes'] as List<dynamic>?;
+    if (routes == null || routes.isEmpty) throw Exception('No pedestrian route found.');
+    final route = routes.first as Map<String, dynamic>;
+    final geometry = route['geometry'] as String?;
+    if (geometry == null || geometry.isEmpty) throw Exception('No route geometry returned.');
+    final legs = route['legs'] as List<dynamic>? ?? const [];
+    final steps = <WalkingStep>[];
+    for (final rawLeg in legs) {
+      final leg = rawLeg as Map<String, dynamic>;
+      for (final rawStep in (leg['steps'] as List<dynamic>? ?? const [])) {
+        final step = rawStep as Map<String, dynamic>;
+        final name = (step['name'] as String? ?? '').trim();
+        final maneuver = step['maneuver'] as Map<String, dynamic>? ?? {};
+        final type = maneuver['type'] as String? ?? '';
+        final modifier = maneuver['modifier'] as String? ?? '';
+        String instruction;
+        if (type == 'arrive') {
+          instruction = 'Arrive at your destination';
+        } else if (type == 'depart') {
+          instruction = 'Start walking${name.isEmpty ? '' : ' on $name'}';
+        } else if (type == 'turn' || type == 'end of road' || type == 'fork') {
+          instruction = 'Turn ${modifier.isEmpty ? 'ahead' : modifier}${name.isEmpty ? '' : ' onto $name'}';
+        } else if (type == 'roundabout' || type == 'rotary') {
+          instruction = 'Continue through the roundabout${name.isEmpty ? '' : ' onto $name'}';
+        } else {
+          instruction = 'Continue${name.isEmpty ? ' along the walking path' : ' along $name'}';
+        }
+        final meters = (step['distance'] as num?)?.toDouble() ?? 0;
+        final seconds = (step['duration'] as num?)?.toDouble() ?? 0;
+        final turnIconType = modifier.contains('left') ? 14 : modifier.contains('right') ? 10 : 8;
+        steps.add(WalkingStep(
+          instruction: instruction,
+          street: name,
+          miles: meters / 1609.344,
+          minutes: (seconds / 60).round(),
+          maneuverType: turnIconType,
+        ));
+      }
+    }
+    final meters = (route['distance'] as num?)?.toDouble() ?? 0;
+    final seconds = (route['duration'] as num?)?.toDouble() ?? 0;
+    return WalkingRoute(
+      points: _decodePolyline6(geometry),
+      miles: meters / 1609.344,
+      minutes: math.max(1, (seconds / 60).round()).toInt(),
+      steps: steps,
+    );
+  } catch (backupError) {
+    throw Exception('Walking route could not be loaded from either public routing service. Primary: $firstError Backup: $backupError');
   }
-
-  final leg = legs.first as Map<String, dynamic>;
-  final shape = leg['shape'] as String?;
-  if (shape == null || shape.isEmpty) {
-    throw Exception('The routing service returned no route geometry.');
-  }
-
-  final summary = leg['summary'] as Map<String, dynamic>? ?? {};
-  final lengthMiles = (summary['length'] as num?)?.toDouble() ?? 0;
-  final seconds = (summary['time'] as num?)?.toDouble() ?? 0;
-  final maneuvers = leg['maneuvers'] as List<dynamic>?;
-
-  return WalkingRoute(
-    points: _decodePolyline6(shape),
-    miles: lengthMiles,
-    minutes: math.max(1, (seconds / 60).round()).toInt(),
-    steps: _parseWalkingSteps(maneuvers),
-  );
 }
 
 List<LatLng> _decodePolyline6(String encoded) {
@@ -557,7 +748,7 @@ class HomeDashboard extends StatelessWidget {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            subtitle: Text('${place.borough} · ${place.category}'),
+                            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${place.borough} · ${place.category}'), const SizedBox(height: 5), admissionBadge(place)]),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => onTab(1),
                           ),
@@ -755,11 +946,29 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
           ),
           if (mapMode)
             Expanded(
-              child: _TourMap(
-                places: stops,
-                source: start,
-                destination: stops.length > 1 ? stops.last : null,
-                fitAll: true,
+              child: Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 2, 12, 6),
+                    child: Text(
+                      'Tap any place pin to open its walking leg from the previous stop.',
+                      style: TextStyle(color: _muted, fontSize: 11),
+                    ),
+                  ),
+                  Expanded(
+                    child: _TourMap(
+                      places: stops,
+                      source: start,
+                      destination: stops.length > 1 ? stops.last : null,
+                      fitAll: true,
+                      onPlaceTap: (index) {
+                        if (index > 0 && index < stops.length) {
+                          _showLeg(context, stops[index - 1], stops[index]);
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -815,7 +1024,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                             ),
                           ),
                           title: Text(food.name),
-                          subtitle: const Text('Food suggestion near your start'),
+                          subtitle: const Text('Food suggestion near your start · no attraction ticket'),
                           trailing: const Icon(Icons.directions_walk),
                           onTap: () => _showLeg(context, start, food),
                         ),
@@ -898,7 +1107,7 @@ class _NearbyStopTile extends StatelessWidget {
               place.name,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
-            subtitle: Text('${place.borough} · ${place.category}'),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${place.borough} · ${place.category}'), const SizedBox(height: 5), admissionBadge(place)]),
             trailing: Wrap(
               spacing: 0,
               children: [
@@ -1215,6 +1424,7 @@ class _TourMap extends StatefulWidget {
   final Place? destination;
   final List<LatLng> routePoints;
   final bool fitAll;
+  final ValueChanged<int>? onPlaceTap;
 
   const _TourMap({
     required this.places,
@@ -1222,6 +1432,7 @@ class _TourMap extends StatefulWidget {
     required this.destination,
     this.routePoints = const [],
     this.fitAll = false,
+    this.onPlaceTap,
   });
 
   @override
@@ -1242,6 +1453,7 @@ class _TourMapState extends State<_TourMap> {
   void _fit() {
     final points = <LatLng>[
       ...widget.places.map((place) => LatLng(place.lat, place.lng)),
+      if (widget.destination != null) LatLng(widget.destination!.lat, widget.destination!.lng),
       ...widget.routePoints,
     ];
     if (points.length < 2) {
@@ -1298,10 +1510,13 @@ class _TourMapState extends State<_TourMap> {
                   ),
                   width: 146,
                   height: 42,
-                  child: _MapPin(
-                    label: _shortMapLabel(widget.places[index].name),
-                    icon: placeSymbol(widget.places[index]),
-                    color: index == 0 ? _green : placeSymbolColor(widget.places[index]),
+                  child: GestureDetector(
+                    onTap: widget.onPlaceTap == null ? null : () => widget.onPlaceTap!(index),
+                    child: _MapPin(
+                      label: _shortMapLabel(widget.places[index].name),
+                      icon: placeSymbol(widget.places[index]),
+                      color: index == 0 ? _green : placeSymbolColor(widget.places[index]),
+                    ),
                   ),
                 ),
               if (widget.destination != null)
@@ -1528,12 +1743,20 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
           ),
           if (mapMode)
             Expanded(
-              child: _TourMap(
+              child: Column(children: [
+                const Padding(padding: EdgeInsets.fromLTRB(12, 2, 12, 6), child: Text('Tap any place pin to open its walking leg from the previous stop. Admission labels appear in the itinerary list.', style: TextStyle(color: _muted, fontSize: 11))),
+                Expanded(child: _TourMap(
                 places: orderedStops,
                 source: start,
                 destination: null,
                 fitAll: true,
-              ),
+                onPlaceTap: (index) {
+                  if (index > 0 && index < orderedStops.length) {
+                    _showLeg(context, orderedStops[index - 1], orderedStops[index]);
+                  }
+                },
+              )),
+              ])
             )
           else
             Expanded(
@@ -1647,13 +1870,7 @@ class _RouteStopTile extends StatelessWidget {
           place.name,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        subtitle: Text(
-          index == 0
-              ? 'START · ${place.borough}'
-              : 'From ${previous!.name} · approx. ${miles.toStringAsFixed(1)} mi · ${_estimatedMinutes(miles)} min',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(index == 0 ? 'START · ${place.borough}' : 'From ${previous!.name} · approx. ${miles.toStringAsFixed(1)} mi · ${_estimatedMinutes(miles)} min', maxLines: 2, overflow: TextOverflow.ellipsis), const SizedBox(height: 5), admissionBadge(place)]),
         trailing: index == 0
             ? null
             : IconButton(
