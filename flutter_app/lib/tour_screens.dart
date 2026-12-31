@@ -533,35 +533,54 @@ class NycLogo extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .25),
+          borderRadius: BorderRadius.circular(size * .30),
           gradient: const LinearGradient(
-            colors: [_blue, _navy],
+            colors: [Color(0xFF5B6CFF), Color(0xFF172B55), Color(0xFF101B36)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
+          border: Border.all(color: const Color(0xFF9FB5FF), width: 1.2),
           boxShadow: const [
-            BoxShadow(
-              color: Color(0x22000000),
-              blurRadius: 12,
-              offset: Offset(0, 5),
-            ),
+            BoxShadow(color: Color(0x332D4ED8), blurRadius: 15, offset: Offset(0, 6)),
           ],
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(Icons.location_city, color: Colors.white, size: size * .62),
+            Icon(Icons.apartment_rounded, color: Colors.white, size: size * .55),
             Positioned(
-              right: size * .06,
-              bottom: size * .05,
-              child: Icon(
-                Icons.location_on,
-                color: const Color(0xFFFFC857),
-                size: size * .34,
-              ),
+              right: size * .04,
+              top: size * .03,
+              child: Icon(Icons.auto_awesome_rounded, color: const Color(0xFFFFD166), size: size * .30),
+            ),
+            Positioned(
+              left: size * .08,
+              bottom: size * .04,
+              child: Icon(Icons.location_on_rounded, color: const Color(0xFF67E8F9), size: size * .30),
             ),
           ],
         ),
+      );
+}
+
+class AstraNycMark extends StatelessWidget {
+  final double size;
+  const AstraNycMark({super.key, this.size = 34});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            colors: [Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFF0F766E)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: const [BoxShadow(color: Color(0x332563EB), blurRadius: 10, offset: Offset(0, 4))],
+        ),
+        child: Icon(Icons.auto_awesome_rounded, color: Colors.white, size: size * .58),
       );
 }
 
@@ -581,7 +600,7 @@ class HomeDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF3F6FA),
+        backgroundColor: const Color(0xFFEAF0F8),
         body: SafeArea(
           child: CustomScrollView(
             slivers: [
@@ -612,8 +631,9 @@ class HomeDashboard extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Open AI travel assistant',
                         onPressed: () => onTab(3),
-                        icon: const Icon(Icons.smart_toy_outlined, color: _blue),
+                        icon: const AstraNycMark(size: 34),
                       ),
                     ],
                   ),
@@ -695,8 +715,8 @@ class HomeDashboard extends StatelessWidget {
                       onTap: () => onTab(1),
                     ),
                     _HomeTile(
-                      icon: Icons.smart_toy_outlined,
-                      title: 'Offline assistant',
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'AI travel assistant',
                       subtitle: 'Ask about NYC',
                       tint: const Color(0xFFE4F5F0),
                       onTap: () => onTab(3),
@@ -830,12 +850,16 @@ class NearbyFinderPage extends StatefulWidget {
   final List<Place> places;
   final Set<String> saved;
   final Future<void> Function(Place) onSave;
+  final String startPlaceId;
+  final ValueChanged<Place> onStartChanged;
 
   const NearbyFinderPage({
     super.key,
     required this.places,
     required this.saved,
     required this.onSave,
+    required this.startPlaceId,
+    required this.onStartChanged,
   });
 
   @override
@@ -858,7 +882,36 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
   @override
   void initState() {
     super.initState();
-    start = _defaultStart(widget.places);
+    start = _placeForId(widget.startPlaceId) ?? _defaultStart(widget.places);
+  }
+
+  Place? _placeForId(String id) {
+    for (final place in widget.places) {
+      if (place.id == id) return place;
+    }
+    return null;
+  }
+
+  @override
+  void didUpdateWidget(covariant NearbyFinderPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.startPlaceId != widget.startPlaceId) {
+      final next = _placeForId(widget.startPlaceId);
+      if (next != null) {
+        start = next;
+        selected.clear();
+        selectionMode = false;
+        mapRoute = null;
+        mapRouteError = null;
+        mapRouteLoading = false;
+        _mapRouteRequest++;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !mapMode) return;
+          final stops = <Place>[start, ...tourStops];
+          if (stops.length > 1) _loadMapRoute(stops, 1);
+        });
+      }
+    }
   }
 
   Place _defaultStart(List<Place> places) => places.firstWhere(
@@ -940,6 +993,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
     final list = nearby;
     final stops = <Place>[start, ...tourStops];
     return Scaffold(
+      backgroundColor: const Color(0xFFEAF0F8),
       appBar: AppBar(
         title: const Text('Nearby attractions'),
         actions: [
@@ -972,8 +1026,9 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                   .toList(),
               onChanged: (id) {
                 if (id == null) return;
+                final next = widget.places.firstWhere((place) => place.id == id);
                 setState(() {
-                  start = widget.places.firstWhere((place) => place.id == id);
+                  start = next;
                   selected.clear();
                   selectionMode = false;
                   mapRoute = null;
@@ -981,6 +1036,7 @@ class _NearbyFinderPageState extends State<NearbyFinderPage> {
                   mapRouteLoading = false;
                   _mapRouteRequest++;
                 });
+                widget.onStartChanged(next);
               },
             ),
           ),
@@ -1764,8 +1820,15 @@ class _MapPin extends StatelessWidget {
 }
 class RoutePlanPage extends StatefulWidget {
   final List<Place> places;
+  final String startPlaceId;
+  final ValueChanged<Place> onStartChanged;
 
-  const RoutePlanPage({super.key, required this.places});
+  const RoutePlanPage({
+    super.key,
+    required this.places,
+    required this.startPlaceId,
+    required this.onStartChanged,
+  });
 
   @override
   State<RoutePlanPage> createState() => _RoutePlanPageState();
@@ -1779,14 +1842,35 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
   @override
   void initState() {
     super.initState();
-    start = widget.places.firstWhere(
-      (place) => place.name == 'Port Authority Bus Terminal',
-      orElse: () => widget.places.firstWhere(
-        (place) => place.name == 'Times Square',
-        orElse: () => widget.places.first,
-      ),
-    );
+    start = _placeForId(widget.startPlaceId) ?? _defaultStart();
     orderedStops = _sequence(start);
+  }
+
+  Place? _placeForId(String id) {
+    for (final place in widget.places) {
+      if (place.id == id) return place;
+    }
+    return null;
+  }
+
+  Place _defaultStart() => widget.places.firstWhere(
+        (place) => place.name == 'Port Authority Bus Terminal',
+        orElse: () => widget.places.firstWhere(
+          (place) => place.name == 'Times Square',
+          orElse: () => widget.places.first,
+        ),
+      );
+
+  @override
+  void didUpdateWidget(covariant RoutePlanPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.startPlaceId != widget.startPlaceId) {
+      final next = _placeForId(widget.startPlaceId);
+      if (next != null) {
+        start = next;
+        orderedStops = _sequence(start);
+      }
+    }
   }
 
   List<Place> _sequence(Place source) {
@@ -1810,6 +1894,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
   Widget build(BuildContext context) {
     final totalStops = orderedStops.length;
     return Scaffold(
+      backgroundColor: const Color(0xFFEAF0F8),
       appBar: AppBar(
         title: const Text('Your walking itinerary'),
         actions: [
@@ -1842,10 +1927,12 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
                   .toList(),
               onChanged: (id) {
                 if (id == null) return;
+                final next = widget.places.firstWhere((p) => p.id == id);
                 setState(() {
-                  start = widget.places.firstWhere((p) => p.id == id);
+                  start = next;
                   orderedStops = _sequence(start);
                 });
+                widget.onStartChanged(next);
               },
             ),
           ),
@@ -2178,8 +2265,13 @@ class _OfflineAssistantPageState extends State<OfflineAssistantPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFFEAF0F8),
         appBar: AppBar(
-          title: const Text('NYC travel assistant'),
+          leading: const Padding(
+            padding: EdgeInsets.all(7),
+            child: AstraNycMark(size: 34),
+          ),
+          title: const Text('NYC AI assistant'),
           actions: [
             Container(
               margin: const EdgeInsets.only(right: 12, top: 15, bottom: 15),

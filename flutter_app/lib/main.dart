@@ -43,7 +43,7 @@ class KarthikNycApp extends StatelessWidget {
 
   static const navy = Color(0xFF10233F);
   static const blue = Color(0xFF2563EB);
-  static const background = Color(0xFFF3F6FA);
+  static const background = Color(0xFFEAF0F8);
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +60,12 @@ class KarthikNycApp extends StatelessWidget {
         colorScheme: scheme,
         scaffoldBackgroundColor: background,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: navy,
+          backgroundColor: navy,
+          foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,
           titleTextStyle: TextStyle(
-            color: navy,
+            color: Colors.white,
             fontSize: 19,
             fontWeight: FontWeight.w800,
           ),
@@ -81,7 +81,7 @@ class KarthikNycApp extends StatelessWidget {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: const Color(0xFFF8FAFF),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           border: OutlineInputBorder(
@@ -115,6 +115,7 @@ class _TourShellState extends State<TourShell> {
   Set<String> saved = {};
   Set<String> visited = {};
   int tab = 0;
+  String? selectedStartPlaceId;
   bool loading = true;
   String? loadError;
 
@@ -389,6 +390,14 @@ class _TourShellState extends State<TourShell> {
         }
       }
 
+      selectedStartPlaceId ??= places.firstWhere(
+        (place) => place.name == 'Port Authority Bus Terminal',
+        orElse: () => places.firstWhere(
+          (place) => place.name == 'Times Square',
+          orElse: () => places.first,
+        ),
+      ).id;
+
       final prefs = await SharedPreferences.getInstance();
       saved = (prefs.getStringList('saved') ?? <String>[]).toSet();
       visited = (prefs.getStringList('visited') ?? <String>[]).toSet();
@@ -397,6 +406,11 @@ class _TourShellState extends State<TourShell> {
       debugPrint('Places load error: $error');
     }
     if (mounted) setState(() => loading = false);
+  }
+
+  void _setStartingPlace(Place place) {
+    if (selectedStartPlaceId == place.id) return;
+    setState(() => selectedStartPlaceId = place.id);
   }
 
   Future<void> toggleSaved(Place place) async {
@@ -440,8 +454,18 @@ class _TourShellState extends State<TourShell> {
         visitedCount: visited.length,
         onTab: (index) => setState(() => tab = index),
       ),
-      NearbyFinderPage(places: places, saved: saved, onSave: toggleSaved),
-      RoutePlanPage(places: places),
+      NearbyFinderPage(
+        places: places,
+        saved: saved,
+        onSave: toggleSaved,
+        startPlaceId: selectedStartPlaceId ?? places.first.id,
+        onStartChanged: _setStartingPlace,
+      ),
+      RoutePlanPage(
+        places: places,
+        startPlaceId: selectedStartPlaceId ?? places.first.id,
+        onStartChanged: _setStartingPlace,
+      ),
       OfflineAssistantPage(places: places),
       SavedPlacesPage(
         places: places,
@@ -456,8 +480,8 @@ class _TourShellState extends State<TourShell> {
       body: IndexedStack(index: tab, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCE8FF),
+        backgroundColor: const Color(0xFFF8FAFF),
+        indicatorColor: const Color(0xFFD9E5FF),
         onDestinationSelected: (index) => setState(() => tab = index),
         destinations: const [
           NavigationDestination(
@@ -476,8 +500,8 @@ class _TourShellState extends State<TourShell> {
             label: 'Routes',
           ),
           NavigationDestination(
-            icon: Icon(Icons.smart_toy_outlined),
-            selectedIcon: Icon(Icons.smart_toy),
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon: Icon(Icons.auto_awesome),
             label: 'Assistant',
           ),
           NavigationDestination(
