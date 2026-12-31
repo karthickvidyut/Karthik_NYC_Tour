@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tour_screens.dart';
+import 'discovery_services_page.dart';
 
 void main() => runApp(const KarthikNycApp());
 
@@ -482,6 +483,16 @@ class _TourShellState extends State<TourShell> {
         onSave: toggleSaved,
         onVisit: toggleVisited,
       ),
+      DiscoveryServicesPage(
+        latitude: places.firstWhere(
+          (place) => place.id == (selectedStartPlaceId ?? places.first.id),
+          orElse: () => places.first,
+        ).lat,
+        longitude: places.firstWhere(
+          (place) => place.id == (selectedStartPlaceId ?? places.first.id),
+          orElse: () => places.first,
+        ).lng,
+      ),
     ];
 
     return Scaffold(
@@ -516,6 +527,11 @@ class _TourShellState extends State<TourShell> {
             icon: Icon(Icons.bookmark_outline),
             selectedIcon: Icon(Icons.bookmark),
             label: 'Saved',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore),
+            label: 'Discover',
           ),
         ],
       ),

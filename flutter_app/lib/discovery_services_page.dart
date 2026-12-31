@@ -85,15 +85,37 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
       transit = results[3] as List<TransitStop>;
       lastUpdated = DateTime.now();
 
-      // Store a small successful-refresh marker. Search results themselves are
-      // shown live; this marker does not imply offline maps or live transit.
-      await _offline.saveJson('discovery_last_updated', {
-        'timestamp': lastUpdated!.toIso8601String(),
-        'latitude': widget.latitude,
-        'longitude': widget.longitude,
-      });
+      // Cache the actual downloaded discovery lists for offline viewing.
+      await Future.wait([
+        _offline.saveJson('food', food.map((p) => p.toJson()).toList()),
+        _offline.saveJson('restrooms', restrooms.map((p) => p.toJson()).toList()),
+        _offline.saveJson('photos', photos.map((p) => p.toJson()).toList()),
+        _offline.saveJson('transit', transit.map((p) => p.toJson()).toList()),
+        _offline.saveJson('discovery_last_updated', {
+          'timestamp': lastUpdated!.toIso8601String(),
+          'latitude': widget.latitude,
+          'longitude': widget.longitude,
+        }),
+      ]);
     } catch (e) {
-      if (mounted) error = 'Could not refresh nearby places. Check your internet connection and try again.\n$e';
+      // Keep the last successful result available when the network is down.
+      try {
+        final cached = await Future.wait<Object?>([
+          _offline.readJson<List<FoodPlace>>('food', (value) => (value as List).map((item) => FoodPlace.fromJson((item as Map).cast<String, dynamic>())).toList()),
+          _offline.readJson<List<RestroomPlace>>('restrooms', (value) => (value as List).map((item) => RestroomPlace.fromJson((item as Map).cast<String, dynamic>())).toList()),
+          _offline.readJson<List<PhotoSpot>>('photos', (value) => (value as List).map((item) => PhotoSpot.fromJson((item as Map).cast<String, dynamic>())).toList()),
+          _offline.readJson<List<TransitStop>>('transit', (value) => (value as List).map((item) => TransitStop.fromJson((item as Map).cast<String, dynamic>())).toList()),
+        ]);
+        if (mounted) {
+          food = (cached[0] as List<FoodPlace>?) ?? const [];
+          restrooms = (cached[1] as List<RestroomPlace>?) ?? const [];
+          photos = (cached[2] as List<PhotoSpot>?) ?? const [];
+          transit = (cached[3] as List<TransitStop>?) ?? const [];
+          error = 'Showing saved nearby results. Connect to the internet to refresh.';
+        }
+      } catch (_) {
+        if (mounted) error = 'Could not refresh nearby places. Check your internet connection and try again.\n$e';
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
