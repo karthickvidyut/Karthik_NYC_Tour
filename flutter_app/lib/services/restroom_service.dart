@@ -58,20 +58,26 @@ class RestroomService {
   }
 
   Future<List<RestroomPlace>> findNearby({required double latitude, required double longitude, int radiusMeters = 2000}) async {
-    final query = '[out:json][timeout:25];(node["amenity"="toilets"](around:$radiusMeters,$latitude,$longitude);way["amenity"="toilets"](around:$radiusMeters,$latitude,$longitude);relation["amenity"="toilets"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final query = '[out:json][timeout:25];'
+        '(node["amenity"="toilets"]["access"!="private"]["access"!="no"](around:$radiusMeters,$latitude,$longitude);'
+        'way["amenity"="toilets"]["access"!="private"]["access"!="no"](around:$radiusMeters,$latitude,$longitude);'
+        'relation["amenity"="toilets"]["access"!="private"]["access"!="no"](around:$radiusMeters,$latitude,$longitude););'
+        'out center tags;';
     final response = await _request(query);
     if (response.statusCode != 200) throw Exception('Restroom search failed (${response.statusCode}).');
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final elements = (data['elements'] as List? ?? const []);
-    final results = <RestroomPlace>[];
+    final unique = <String, RestroomPlace>{};
     for (final raw in elements) {
       final item = raw as Map<String, dynamic>;
       final lat = item['lat'] ?? (item['center'] as Map?)?['lat'];
       final lon = item['lon'] ?? (item['center'] as Map?)?['lon'];
       if (lat is num && lon is num) {
-        results.add(RestroomPlace.fromOverpass({...item, 'lat': lat, 'lon': lon}));
+        final restroom = RestroomPlace.fromOverpass({...item, 'lat': lat, 'lon': lon});
+        final key = '${restroom.name.toLowerCase()}|${restroom.latitude.toStringAsFixed(5)}|${restroom.longitude.toStringAsFixed(5)}';
+        unique.putIfAbsent(key, () => restroom);
       }
     }
-    return results;
+    return unique.values.toList();
   }
 }

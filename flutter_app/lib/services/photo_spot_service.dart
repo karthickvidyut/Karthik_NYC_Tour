@@ -46,20 +46,26 @@ class PhotoSpotService {
   }
 
   Future<List<PhotoSpot>> findNearby({required double latitude, required double longitude, int radiusMeters = 3000}) async {
-    final query = '[out:json][timeout:25];(node["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);way["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);node["leisure"="park"](around:$radiusMeters,$latitude,$longitude);node["man_made"="tower"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final query = '[out:json][timeout:25];'
+        '(node["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);'
+        'way["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);'
+        'relation["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude););'
+        'out center tags;';
     final response = await _request(query);
     if (response.statusCode != 200) throw Exception('Photo spot search failed (${response.statusCode}).');
     final elements = (jsonDecode(response.body)['elements'] as List? ?? const []);
-    final results = <PhotoSpot>[];
+    final unique = <String, PhotoSpot>{};
     for (final raw in elements) {
       final item = raw as Map<String, dynamic>;
       final tags = (item['tags'] as Map?)?.cast<String, dynamic>() ?? {};
       final lat = item['lat'] ?? (item['center'] as Map?)?['lat'];
       final lon = item['lon'] ?? (item['center'] as Map?)?['lon'];
       if (lat is! num || lon is! num) continue;
-      results.add(PhotoSpot(name: (tags['name'] ?? tags['description'] ?? 'Scenic photo spot').toString(), latitude: lat.toDouble(), longitude: lon.toDouble(), type: (tags['tourism'] ?? tags['leisure'] ?? tags['man_made'] ?? 'scenic place').toString(), description: tags['description']?.toString()));
+      final spot = PhotoSpot(name: (tags['name'] ?? tags['description'] ?? 'Scenic photo spot').toString(), latitude: lat.toDouble(), longitude: lon.toDouble(), type: (tags['tourism'] ?? tags['leisure'] ?? tags['man_made'] ?? 'scenic place').toString(), description: tags['description']?.toString());
+      final key = '${spot.name.toLowerCase()}|${spot.latitude.toStringAsFixed(5)}|${spot.longitude.toStringAsFixed(5)}';
+      unique.putIfAbsent(key, () => spot);
     }
-    return results;
+    return unique.values.toList();
   }
 
   /// General daylight guidance only; not a live sun-position calculation.
