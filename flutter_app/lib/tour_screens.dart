@@ -2024,12 +2024,20 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
   late Place start;
   late List<Place> orderedStops;
   bool mapMode = true;
+  bool routeLoading = false;
+  WalkingRoute? activeRoute;
+  String? routeError;
+  int routeRequest = 0;
+  int activeStopIndex = 1;
 
   @override
   void initState() {
     super.initState();
     start = _placeForId(widget.startPlaceId) ?? _defaultStart();
     orderedStops = _sequence(start);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && mapMode && orderedStops.length > 1) _loadLeg(1);
+    });
   }
 
   Place? _placeForId(String id) {
@@ -2055,12 +2063,19 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
       if (next != null) {
         start = next;
         orderedStops = _sequence(start);
+        activeRoute = null;
+        routeError = null;
+        routeLoading = false;
+        routeRequest++;
+        activeStopIndex = 1;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && mapMode && orderedStops.length > 1) _loadLeg(1);
+        });
       }
     }
   }
 
   List<Place> _sequence(Place source) {
-    // Include every catalogue place within 2 miles; there is no stop-count cap.
     final pool = widget.places
         .where((place) =>
             place.id != source.id && milesBetween(source, place) <= 2)
@@ -2076,9 +2091,70 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
     return result;
   }
 
+  Future<void> _loadLeg(int destinationIndex) async {
+    if (destinationIndex <= 0 || destinationIndex >= orderedStops.length) return;
+    final source = orderedStops[destinationIndex - 1];
+    final destination = orderedStops[destinationIndex];
+    final request = ++routeRequest;
+    setState(() {
+      activeStopIndex = destinationIndex;
+      routeLoading = true;
+      activeRoute = null;
+      routeError = null;
+    });
+    try {
+      final route = await fetchWalkingRoute(source, destination);
+      if (!mounted || request != routeRequest) return;
+      if (route.points.length < 2) {
+        throw Exception('The routing service returned no drawable walking path.');
+      }
+      setState(() {
+        activeRoute = route;
+        routeLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || request != routeRequest) return;
+      setState(() {
+        routeError = 'A verified walking path is temporarily unavailable. Please retry when connected.';
+        routeLoading = false;
+      });
+    }
+  }
+
+  void _changeMapMode() {
+    final next = !mapMode;
+    setState(() {
+      mapMode = next;
+      routeRequest++;
+      routeLoading = false;
+      activeRoute = null;
+      routeError = null;
+    });
+    if (next && orderedStops.length > 1) {
+      _loadLeg(activeStopIndex.clamp(1, orderedStops.length - 1));
+    }
+  }
+
+  void _changeStart(Place next) {
+    setState(() {
+      start = next;
+      orderedStops = _sequence(start);
+      activeRoute = null;
+      routeError = null;
+      routeLoading = false;
+      routeRequest++;
+      activeStopIndex = 1;
+    });
+    widget.onStartChanged(next);
+    if (mapMode && orderedStops.length > 1) _loadLeg(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalStops = orderedStops.length;
+    final hasLeg = activeStopIndex > 0 && activeStopIndex < orderedStops.length;
+    final source = hasLeg ? orderedStops[activeStopIndex - 1] : start;
+    final destination = hasLeg ? orderedStops[activeStopIndex] : null;
     return Scaffold(
       backgroundColor: const Color(0xFFEAF0F8),
       appBar: AppBar(
@@ -2086,7 +2162,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
         actions: [
           IconButton(
             tooltip: mapMode ? 'Show itinerary list' : 'Show street map',
-            onPressed: () => setState(() => mapMode = !mapMode),
+            onPressed: _changeMapMode,
             icon: Icon(mapMode ? Icons.list_alt : Icons.map_outlined),
           ),
         ],
@@ -2105,39 +2181,76 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
               items: widget.places
                   .map((place) => DropdownMenuItem(
                         value: place.id,
-                        child: Text(
-                          place.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: Text(place.name, overflow: TextOverflow.ellipsis),
                       ))
                   .toList(),
               onChanged: (id) {
                 if (id == null) return;
-                final next = widget.places.firstWhere((p) => p.id == id);
-                setState(() {
-                  start = next;
-                  orderedStops = _sequence(start);
-                });
-                widget.onStartChanged(next);
+                _changeStart(widget.places.firstWhere((p) => p.id == id));
               },
             ),
           ),
           if (mapMode)
             Expanded(
-              child: Column(children: [
-                const Padding(padding: EdgeInsets.fromLTRB(12, 2, 12, 6), child: Text('Tap any place pin to open its walking leg from the previous stop. Admission labels appear in the itinerary list.', style: TextStyle(color: _muted, fontSize: 11))),
-                Expanded(child: _TourMap(
-                places: orderedStops,
-                source: start,
-                destination: null,
-                fitAll: true,
-                onPlaceTap: (index) {
-                  if (index > 0 && index < orderedStops.length) {
-                    _showLeg(context, orderedStops[index - 1], orderedStops[index]);
-                  }
-                },
-              )),
-              ])
+              child: Column(
+                children: [
+                  if (routeLoading) const LinearProgressIndicator(minHeight: 3),
+                  if (activeRoute != null && destination != null)
+                    Card(
+                      margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.directions_walk, color: _blue),
+                        title: Text(
+                          '${source.name} → ${destination.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                        ),
+                        subtitle: Text(
+                          '${activeRoute!.miles.toStringAsFixed(2)} mi · ${activeRoute!.minutes} min walking · real pedestrian route',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Turn-by-turn directions',
+                          icon: const Icon(Icons.list_alt, color: _blue),
+                          onPressed: () => _showLeg(context, source, destination),
+                        ),
+                      ),
+                    ),
+                  if (routeError != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(routeError!, style: const TextStyle(color: _orange, fontSize: 11)),
+                          ),
+                          TextButton(onPressed: () => _loadLeg(activeStopIndex), child: const Text('Retry')),
+                        ],
+                      ),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 2, 12, 6),
+                    child: Text(
+                      'Tap a numbered stop to draw its walking route from the previous stop. No straight-line route is shown as a substitute.',
+                      style: TextStyle(color: _muted, fontSize: 11),
+                    ),
+                  ),
+                  Expanded(
+                    child: _TourMap(
+                      places: orderedStops,
+                      source: start,
+                      destination: null,
+                      routePoints: activeRoute?.points ?? const [],
+                      fitAll: true,
+                      onPlaceTap: (index) {
+                        if (index > 0 && index < orderedStops.length) _loadLeg(index);
+                      },
+                    ),
+                  ),
+                ],
+              ),
             )
           else
             Expanded(
@@ -2151,18 +2264,9 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _WhiteMetric(
-                            value: '$totalStops',
-                            label: 'STOPS',
-                          ),
-                          _WhiteMetric(
-                            value: '2 mi',
-                            label: 'DISCOVERY',
-                          ),
-                          const _WhiteMetric(
-                            value: 'Walk',
-                            label: 'MODE',
-                          ),
+                          _WhiteMetric(value: '$totalStops', label: 'STOPS'),
+                          const _WhiteMetric(value: '2 mi', label: 'DISCOVERY'),
+                          const _WhiteMetric(value: 'Walk', label: 'MODE'),
                         ],
                       ),
                     ),
@@ -2171,15 +2275,8 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
                     _RouteStopTile(
                       index: index,
                       place: orderedStops[index],
-                      previous:
-                          index == 0 ? null : orderedStops[index - 1],
-                      onTap: index == 0
-                          ? null
-                          : () => _showLeg(
-                                context,
-                                orderedStops[index - 1],
-                                orderedStops[index],
-                              ),
+                      previous: index == 0 ? null : orderedStops[index - 1],
+                      onTap: index == 0 ? null : () => _loadLeg(index),
                     ),
                 ],
               ),
@@ -2187,7 +2284,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => setState(() => mapMode = !mapMode),
+        onPressed: _changeMapMode,
         icon: Icon(mapMode ? Icons.list_alt : Icons.map),
         label: Text(mapMode ? 'Show itinerary' : 'Show street map'),
       ),
