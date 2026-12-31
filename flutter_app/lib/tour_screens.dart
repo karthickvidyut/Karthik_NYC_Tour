@@ -152,10 +152,17 @@ AdmissionInfo admissionInfo(Place place) {
     'brooklyn museum': 'General admission applies; special pricing and free/discounted eligibility may apply to some visitors.',
     'queens museum': 'Admission is pay-what-you-wish/suggested contribution; check current exhibitions and policies.',
   };
-  if (name in conditionalPlaces) {
-    return AdmissionInfo(AdmissionKind.conditional, 'FREE / CHECK', conditionalPlaces[name]);
+  if (conditionalPlaces.containsKey(name)) {
+    return AdmissionInfo(
+      AdmissionKind.conditional,
+      'FREE / CHECK',
+      conditionalPlaces[name]!,
+    );
   }
-  if (name in ticketPlaces || category.contains('observation deck') || category.contains('zoo') || category.contains('aquarium')) {
+  if (ticketPlaces.contains(name) ||
+      category.contains('observation deck') ||
+      category.contains('zoo') ||
+      category.contains('aquarium')) {
     var note = 'Paid admission is normally required. Check the official venue site for current prices, dates and discounts.';
     if (name == 'metropolitan museum of art') {
       note = 'General admission is paid. New York State residents and NY/NJ/CT students may qualify for pay-what-you-wish admission; eligibility rules apply.';
