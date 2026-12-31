@@ -8,8 +8,6 @@ class PhotoSpot {
   final String type;
   final String? description;
   const PhotoSpot({required this.name, required this.latitude, required this.longitude, required this.type, this.description});
-  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'type': type, 'description': description};
-  factory PhotoSpot.fromJson(Map<String, dynamic> json) => PhotoSpot(name: json['name'] as String, latitude: (json['latitude'] as num).toDouble(), longitude: (json['longitude'] as num).toDouble(), type: json['type'] as String, description: json['description'] as String?);
 }
 
 /// Finds mapped viewpoints and photo-friendly places using free OSM data.
@@ -17,22 +15,34 @@ class PhotoSpotService {
   static const _endpoints = <String>[
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.nchc.org.tw/api/interpreter',
   ];
 
   Future<http.Response> _request(String query) async {
     Object? lastError;
     for (final endpoint in _endpoints) {
-      try {
-        final response = await http
-            .post(Uri.parse(endpoint), body: {'data': query})
-            .timeout(const Duration(seconds: 35));
-        if (response.statusCode == 200) return response;
-        lastError = Exception('Overpass returned HTTP ${response.statusCode}');
-      } catch (e) {
-        lastError = e;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final response = await http.post(
+            Uri.parse(endpoint),
+            headers: const {'Accept': 'application/json', 'User-Agent': 'KarthikNYCTour/1.2'},
+            body: {'data': query},
+          ).timeout(const Duration(seconds: 35));
+          if (response.statusCode == 200) return response;
+          lastError = Exception('Overpass HTTP ${response.statusCode}');
+          if (response.statusCode == 429 || response.statusCode == 503) {
+            final retry = int.tryParse(response.headers['retry-after'] ?? '');
+            await Future.delayed(Duration(seconds: retry == null ? 8 : retry.clamp(1, 20).toInt()));
+            continue;
+          }
+          break;
+        } catch (e) {
+          lastError = e;
+          await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
+        }
       }
     }
-    throw Exception('OpenStreetMap search failed on both data servers: $lastError');
+    throw Exception('OpenStreetMap search temporarily unavailable: $lastError');
   }
 
   Future<List<PhotoSpot>> findNearby({required double latitude, required double longitude, int radiusMeters = 3000}) async {
