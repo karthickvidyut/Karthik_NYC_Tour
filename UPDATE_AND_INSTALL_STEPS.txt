@@ -1,0 +1,43 @@
+KARTHIK NYC TOUR — CONSOLIDATED UPDATE
+
+WHAT CHANGED
+1. Connected the existing DiscoveryServicesPage to the Flutter app shell as a sixth bottom-navigation tab named Discover.
+2. Rewired the Home Food Discovery tile to open Discover.
+3. Added Home tiles for Photo Spots, Public Restrooms and Public Transport. These open the combined Discover page, where all four result sections are displayed.
+4. Added JSON serialization for food, restroom, photo and transit discovery records.
+5. Discovery results are now cached locally after a successful download and displayed from cache if a later refresh fails. Cached results are not guaranteed current and are not offline maps or live transit.
+6. Updated Codemagic and GitHub Actions to stop ignoring Flutter analysis failures.
+7. Added Android fine/coarse location permission declarations to generated Android manifests. Note: this package's discovery page still uses the selected start attraction as its search centre; it does not yet automatically obtain the phone's current GPS position.
+
+IMPORTANT LIMITATIONS
+- This source package has not been compiled in this environment because Flutter/Dart SDKs were unavailable. Run the validation steps below before installing or distributing an APK.
+- OpenStreetMap/Overpass results depend on internet for refresh and may be incomplete.
+- Transit discovery is mapped stop discovery, not live arrivals, fares or service alerts.
+- Photo timing is general daylight guidance, not a precise sun-position calculation.
+- Offline cached discovery results are available only after a successful online search. Map tiles, weather and live pedestrian routing are not made offline by this update.
+- The app uses a generated Android project in CI. iOS is not configured or validated by this Android-focused update.
+
+LOCAL VALIDATION (Mac or Windows with Flutter installed)
+1. Extract this ZIP.
+2. Open a terminal in the extracted folder, then run:
+   cd flutter_app
+   flutter doctor
+   flutter create --platforms=android --project-name karthik_nyc_tour .
+   flutter pub get
+   dart format lib
+   flutter analyze
+   flutter build apk --release
+3. The APK should be created at:
+   flutter_app/build/app/outputs/flutter-apk/app-release.apk
+4. If flutter analyze reports errors, do not ignore them. Share the complete output so they can be corrected.
+
+GITHUB UPDATE
+1. Download and extract the replacement ZIP.
+2. Open your GitHub repository: https://github.com/karthickvidyut/Karthik_NYC_Tour
+3. Replace the repository files with the contents inside Karthik_NYC_Tour-main (do not upload the outer folder as a nested folder).
+4. Commit the changes to the main branch.
+5. Open Actions and run “Build Karthik NYC Tour Android APK”, or let it run after the push.
+6. Download the APK from the successful workflow run's Artifacts section.
+
+CODEMAGIC
+If using Codemagic, connect the GitHub repository and select the android-apk workflow in codemagic.yaml. Start a build and inspect the Analyze step. A successful build is not confirmed until Codemagic reports success and provides the APK artifact.
