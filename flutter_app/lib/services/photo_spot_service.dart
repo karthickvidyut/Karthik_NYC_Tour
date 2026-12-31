@@ -6,73 +6,49 @@ class PhotoSpot {
   final double latitude;
   final double longitude;
   final String type;
+  final String? address;
   final String? description;
-  const PhotoSpot({required this.name, required this.latitude, required this.longitude, required this.type, this.description});
+  const PhotoSpot({required this.name, required this.latitude, required this.longitude, required this.type, this.address, this.description});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'type': type, 'address': address, 'description': description};
+  factory PhotoSpot.fromJson(Map<String, dynamic> j) => PhotoSpot(name: j['name'] as String? ?? 'Photo spot', latitude: (j['latitude'] as num).toDouble(), longitude: (j['longitude'] as num).toDouble(), type: j['type'] as String? ?? 'viewpoint', address: j['address'] as String?, description: j['description'] as String?);
 }
 
-/// Finds mapped viewpoints and photo-friendly places using free OSM data.
 class PhotoSpotService {
-  static const _endpoints = <String>[
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.nchc.org.tw/api/interpreter',
-  ];
-
+  static const _endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   Future<http.Response> _request(String query) async {
-    Object? lastError;
+    Object? last;
     for (final endpoint in _endpoints) {
-      for (var attempt = 0; attempt < 2; attempt++) {
-        try {
-          final response = await http.post(
-            Uri.parse(endpoint),
-            headers: const {'Accept': 'application/json', 'User-Agent': 'KarthikNYCTour/1.2'},
-            body: {'data': query},
-          ).timeout(const Duration(seconds: 35));
-          if (response.statusCode == 200) return response;
-          lastError = Exception('Overpass HTTP ${response.statusCode}');
-          if (response.statusCode == 429 || response.statusCode == 503) {
-            final retry = int.tryParse(response.headers['retry-after'] ?? '');
-            await Future.delayed(Duration(seconds: retry == null ? 8 : retry.clamp(1, 20).toInt()));
-            continue;
-          }
-          break;
-        } catch (e) {
-          lastError = e;
-          await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
-        }
-      }
+      try {
+        final r = await http.post(Uri.parse(endpoint), headers: const {'Accept': 'application/json'}, body: {'data': query}).timeout(const Duration(seconds: 35));
+        if (r.statusCode == 200) return r;
+        last = 'HTTP ${r.statusCode}';
+        if (r.statusCode == 429 || r.statusCode == 503) await Future.delayed(const Duration(seconds: 4));
+      } catch (e) { last = e; }
     }
-    throw Exception('OpenStreetMap search temporarily unavailable: $lastError');
+    throw Exception('Photo spot search temporarily unavailable: $last');
   }
 
   Future<List<PhotoSpot>> findNearby({required double latitude, required double longitude, int radiusMeters = 3000}) async {
-    final query = '[out:json][timeout:25];'
-        '(node["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);'
-        'way["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude);'
-        'relation["tourism"="viewpoint"](around:$radiusMeters,$latitude,$longitude););'
-        'out center tags;';
-    final response = await _request(query);
-    if (response.statusCode != 200) throw Exception('Photo spot search failed (${response.statusCode}).');
-    final elements = (jsonDecode(response.body)['elements'] as List? ?? const []);
+    // Only explicitly mapped viewpoints. Ordinary parks and towers are not automatically photo spots.
+    final q = '[out:json][timeout:25];(nwr["tourism"="viewpoint"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final response = await _request(q);
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map || decoded['elements'] is! List) throw const FormatException('Invalid photo spot response.');
     final unique = <String, PhotoSpot>{};
-    for (final raw in elements) {
-      final item = raw as Map<String, dynamic>;
-      final tags = (item['tags'] as Map?)?.cast<String, dynamic>() ?? {};
+    for (final raw in decoded['elements'] as List) {
+      if (raw is! Map) continue;
+      final item = raw.cast<String, dynamic>();
+      final tags = item['tags'] is Map ? (item['tags'] as Map).cast<String, dynamic>() : <String, dynamic>{};
       final lat = item['lat'] ?? (item['center'] as Map?)?['lat'];
       final lon = item['lon'] ?? (item['center'] as Map?)?['lon'];
-      if (lat is! num || lon is! num) continue;
-      final spot = PhotoSpot(name: (tags['name'] ?? tags['description'] ?? 'Scenic photo spot').toString(), latitude: lat.toDouble(), longitude: lon.toDouble(), type: (tags['tourism'] ?? tags['leisure'] ?? tags['man_made'] ?? 'scenic place').toString(), description: tags['description']?.toString());
-      final key = '${spot.name.toLowerCase()}|${spot.latitude.toStringAsFixed(5)}|${spot.longitude.toStringAsFixed(5)}';
-      unique.putIfAbsent(key, () => spot);
+      final name = (tags['name'] ?? '').toString().trim();
+      if (lat is! num || lon is! num || name.isEmpty) continue;
+      final address = (tags['addr:full'] ?? [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].where((v) => v != null && v.toString().trim().isNotEmpty).join(' ')).toString();
+      final p = PhotoSpot(name: name, latitude: lat.toDouble(), longitude: lon.toDouble(), type: 'viewpoint', address: address.isEmpty ? null : address, description: tags['description']?.toString());
+      unique.putIfAbsent('${name.toLowerCase()}|${lat.toStringAsFixed(5)}|${lon.toStringAsFixed(5)}', () => p);
     }
     return unique.values.toList();
   }
 
-  /// General daylight guidance only; not a live sun-position calculation.
-  String suggestedPhotoTime({required String spotType}) {
-    final type = spotType.toLowerCase();
-    if (type.contains('viewpoint') || type.contains('tower')) return 'Try sunrise or the hour before sunset; check local opening hours.';
-    if (type.contains('park')) return 'Morning or late afternoon usually gives softer light.';
-    return 'Morning or late afternoon is a good starting point; confirm access and weather.';
-  }
+  String suggestedPhotoTime({required String spotType}) => 'Check weather and access; morning or late afternoon often gives softer light.';
 }

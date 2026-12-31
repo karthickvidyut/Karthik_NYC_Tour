@@ -7,107 +7,57 @@ class TransitStop {
   final double longitude;
   final String kind;
   final String? operatorName;
-  const TransitStop({required this.name, required this.latitude, required this.longitude, required this.kind, this.operatorName});
+  final String? address;
+  final String? routeRefs;
+  const TransitStop({required this.name, required this.latitude, required this.longitude, required this.kind, this.operatorName, this.address, this.routeRefs});
+  Map<String, dynamic> toJson() => {'name': name, 'latitude': latitude, 'longitude': longitude, 'kind': kind, 'operatorName': operatorName, 'address': address, 'routeRefs': routeRefs};
+  factory TransitStop.fromJson(Map<String, dynamic> j) => TransitStop(name: j['name'] as String? ?? 'Transit stop', latitude: (j['latitude'] as num).toDouble(), longitude: (j['longitude'] as num).toDouble(), kind: j['kind'] as String? ?? 'transit stop', operatorName: j['operatorName'] as String?, address: j['address'] as String?, routeRefs: j['routeRefs'] as String?);
 }
 
-/// OpenStreetMap transit-stop discovery only. This does not provide live arrivals.
 class TransportService {
-  static const _endpoints = <String>[
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.nchc.org.tw/api/interpreter',
-  ];
-
+  static const _endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   Future<http.Response> _request(String query) async {
-    Object? lastError;
+    Object? last;
     for (final endpoint in _endpoints) {
       try {
-        final response = await http.post(
-          Uri.parse(endpoint),
-          headers: const {'Accept': 'application/json', 'User-Agent': 'KarthikNYCTour/1.3'},
-          body: {'data': query},
-        ).timeout(const Duration(seconds: 35));
-        if (response.statusCode == 200) return response;
-        lastError = Exception('Overpass HTTP ${response.statusCode}');
-        // Do not repeatedly hammer a rate-limited public endpoint.
-        if (response.statusCode == 429 || response.statusCode == 503) {
-          await Future.delayed(const Duration(seconds: 5));
-          continue;
-        }
-        if (response.statusCode >= 400 && response.statusCode < 500) break;
-      } catch (e) {
-        lastError = e;
-      }
+        final r = await http.post(Uri.parse(endpoint), headers: const {'Accept': 'application/json'}, body: {'data': query}).timeout(const Duration(seconds: 35));
+        if (r.statusCode == 200) return r;
+        last = 'HTTP ${r.statusCode}';
+        if (r.statusCode == 429 || r.statusCode == 503) await Future.delayed(const Duration(seconds: 4));
+      } catch (e) { last = e; }
     }
-    throw Exception('OpenStreetMap transit data is temporarily unavailable: $lastError');
+    throw Exception('Transit search temporarily unavailable: $last');
   }
 
-  double? _coordinate(dynamic direct, dynamic center) {
-    final value = direct ?? (center is Map ? center['lat'] : null);
-    return value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
-  }
-
-  Future<List<TransitStop>> findNearby({
-    required double latitude,
-    required double longitude,
-    int radiusMeters = 1200,
-  }) async {
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-      throw ArgumentError('Invalid search coordinates.');
-    }
-    final query = '[out:json][timeout:25];'
-        '(node["highway"="bus_stop"](around:$radiusMeters,$latitude,$longitude);'
-        'way["highway"="bus_stop"](around:$radiusMeters,$latitude,$longitude);'
-        'node["public_transport"="platform"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);'
-        'way["public_transport"="platform"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);'
-        'node["railway"~"^(station|halt|tram_stop|subway_entrance)\$"](around:$radiusMeters,$latitude,$longitude);'
-        'way["railway"~"^(station|halt|tram_stop)\$"](around:$radiusMeters,$latitude,$longitude);'
-        'node["public_transport"="platform"]["train"="yes"](around:$radiusMeters,$latitude,$longitude);'
-        'way["public_transport"="platform"]["train"="yes"](around:$radiusMeters,$latitude,$longitude););'
-        'out center tags;';
-    final response = await _request(query);
+  Future<List<TransitStop>> findNearby({required double latitude, required double longitude, int radiusMeters = 1200}) async {
+    final q = '[out:json][timeout:25];(nwr["railway"~"^(station|halt|tram_stop)$"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["highway"="bus_stop"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["train"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["railway"="platform"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final response = await _request(q);
     final decoded = jsonDecode(response.body);
-    if (decoded is! Map || decoded['elements'] is! List) {
-      throw const FormatException('Transit data response was not a valid OpenStreetMap result.');
-    }
-
+    if (decoded is! Map || decoded['elements'] is! List) throw const FormatException('Invalid transit search response.');
     final unique = <String, TransitStop>{};
+    final numericOnly = RegExp(r'^[0-9;:,/ -]+$');
     for (final raw in decoded['elements'] as List) {
       if (raw is! Map) continue;
       final item = raw.cast<String, dynamic>();
-      final tags = item['tags'] is Map
-          ? (item['tags'] as Map).cast<String, dynamic>()
-          : <String, dynamic>{};
-      final center = item['center'];
-      final lat = _coordinate(item['lat'], center);
-      final lonValue = item['lon'] ?? (center is Map ? center['lon'] : null);
-      final lon = lonValue is num ? lonValue.toDouble() : double.tryParse(lonValue?.toString() ?? '');
-      if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
-
-      final name = (tags['name'] ?? tags['ref'] ?? '').toString().trim();
-      final kind = (tags['railway'] ?? tags['public_transport'] ?? tags['amenity'] ?? 'transit stop').toString();
-      final stop = TransitStop(
-        name: name.isEmpty ? 'Unnamed $kind' : name,
-        latitude: lat,
-        longitude: lon,
-        kind: kind,
-        operatorName: tags['operator']?.toString(),
-      );
-      final key = '${stop.name.toLowerCase()}|${lat.toStringAsFixed(5)}|${lon.toStringAsFixed(5)}';
-      unique.putIfAbsent(key, () => stop);
+      final tags = item['tags'] is Map ? (item['tags'] as Map).cast<String, dynamic>() : <String, dynamic>{};
+      final lat = item['lat'] ?? (item['center'] as Map?)?['lat'];
+      final lon = item['lon'] ?? (item['center'] as Map?)?['lon'];
+      final name = (tags['name'] ?? '').toString().trim();
+      if (lat is! num || lon is! num || name.isEmpty || numericOnly.hasMatch(name)) continue;
+      final isBus = tags['highway'] == 'bus_stop' || tags['bus'] == 'yes';
+      final isRail = tags['railway'] == 'station' || tags['railway'] == 'halt' || tags['railway'] == 'tram_stop' || tags['railway'] == 'platform' || tags['train'] == 'yes' || tags['public_transport'] == 'station';
+      if (!isBus && !isRail) continue;
+      final address = (tags['addr:full'] ?? [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].where((v) => v != null && v.toString().trim().isNotEmpty).join(' ')).toString();
+      final kind = isBus ? 'Bus stop' : (tags['railway'] == 'tram_stop' ? 'Tram stop' : 'Train / subway station');
+      final p = TransitStop(name: name, latitude: lat.toDouble(), longitude: lon.toDouble(), kind: kind, operatorName: tags['operator']?.toString(), address: address.isEmpty ? null : address, routeRefs: tags['route_ref']?.toString() ?? tags['ref']?.toString());
+      unique.putIfAbsent('${name.toLowerCase()}|${lat.toStringAsFixed(5)}|${lon.toStringAsFixed(5)}', () => p);
     }
-    return unique.values.toList()
-      ..sort((a, b) {
-        final an = a.name.toLowerCase();
-        final bn = b.name.toLowerCase();
-        return an.compareTo(bn);
-      });
+    return unique.values.toList();
   }
 
   static const officialLinks = <String, String>{
-    'NYC Subway and Bus': 'https://new.mta.info/',
+    'NYC Subway and Bus (MTA)': 'https://new.mta.info/',
     'PATH': 'https://www.panynj.gov/path/en/index.html',
-    'NYC Ferry': 'https://www.ferry.nyc/',
     'NJ TRANSIT': 'https://www.njtransit.com/',
   };
 }
