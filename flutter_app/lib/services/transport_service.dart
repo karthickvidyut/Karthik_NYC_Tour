@@ -60,7 +60,7 @@ class TransportService {
         'way["highway"="bus_stop"](around:$radiusMeters,$latitude,$longitude);'
         'node["public_transport"="platform"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);'
         'way["public_transport"="platform"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);'
-        'node["railway"~"^(station|halt|tram_stop|subway_entrance)$"](around:$radiusMeters,$latitude,$longitude);'
+        'node["railway"~"^(station|halt|tram_stop|subway_entrance)\$"](around:$radiusMeters,$latitude,$longitude);'
         'way["railway"~"^(station|halt|tram_stop)\$"](around:$radiusMeters,$latitude,$longitude);'
         'node["public_transport"="platform"]["train"="yes"](around:$radiusMeters,$latitude,$longitude);'
         'way["public_transport"="platform"]["train"="yes"](around:$radiusMeters,$latitude,$longitude););'
