@@ -59,104 +59,65 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
       loading = true;
       error = null;
     });
-
     final failures = <String>[];
 
-    // Load each category independently. A temporary Overpass failure for one
-    // category must not hide successful results from the other categories.
-    Future<List<T>> loadOrCache<T>(
-      String label,
-      Future<List<T>> Function() fetch,
-      Future<List<T>?> Function() readCache,
-      void Function(List<T>) assign,
-    ) async {
-      try {
-        final value = await fetch();
-        assign(value);
-        return value;
-      } catch (e) {
-        final cached = await readCache();
-        if (cached != null && cached.isNotEmpty) {
-          assign(cached);
-          failures.add('$label: showing saved results');
-          return cached;
-        }
-        assign(<T>[]);
-        failures.add('$label: unavailable (${e.toString()})');
-        return <T>[];
-      }
-    }
-
-    final foodFuture = loadOrCache<FoodPlace>(
-      'Food',
-      () => _food.findNearby(latitude: widget.latitude, longitude: widget.longitude),
-      () => _offline.readJson<List<FoodPlace>>(
-        'food',
-        (value) => (value as List)
-            .map((item) => FoodPlace.fromJson((item as Map).cast<String, dynamic>()))
-            .toList(),
-      ),
-      (value) => food = value,
-    );
-    final restroomFuture = loadOrCache<RestroomPlace>(
-      'Restrooms',
-      () => _restrooms.findNearby(latitude: widget.latitude, longitude: widget.longitude),
-      () => _offline.readJson<List<RestroomPlace>>(
-        'restrooms',
-        (value) => (value as List)
-            .map((item) => RestroomPlace.fromJson((item as Map).cast<String, dynamic>()))
-            .toList(),
-      ),
-      (value) => restrooms = value,
-    );
-    final photoFuture = loadOrCache<PhotoSpot>(
-      'Photo spots',
-      () => _photos.findNearby(latitude: widget.latitude, longitude: widget.longitude),
-      () => _offline.readJson<List<PhotoSpot>>(
-        'photos',
-        (value) => (value as List)
-            .map((item) => PhotoSpot.fromJson((item as Map).cast<String, dynamic>()))
-            .toList(),
-      ),
-      (value) => photos = value,
-    );
-    final transitFuture = loadOrCache<TransitStop>(
-      'Transport',
-      () => _transport.findNearby(latitude: widget.latitude, longitude: widget.longitude),
-      () => _offline.readJson<List<TransitStop>>(
-        'transit',
-        (value) => (value as List)
-            .map((item) => TransitStop.fromJson((item as Map).cast<String, dynamic>()))
-            .toList(),
-      ),
-      (value) => transit = value,
-    );
-
-    await Future.wait([foodFuture, restroomFuture, photoFuture, transitFuture]);
-    if (!mounted) return;
-
-    lastUpdated = DateTime.now();
+    // Query Overpass sequentially. Four simultaneous searches commonly trigger
+    // HTTP 429 rate limits, leaving every discovery category empty.
     try {
-      await Future.wait([
-        _offline.saveJson('food', food.map((p) => p.toJson()).toList()),
-        _offline.saveJson('restrooms', restrooms.map((p) => p.toJson()).toList()),
-        _offline.saveJson('photos', photos.map((p) => p.toJson()).toList()),
-        _offline.saveJson('transit', transit.map((p) => p.toJson()).toList()),
-        _offline.saveJson('discovery_last_updated', {
-          'timestamp': lastUpdated!.toIso8601String(),
-          'latitude': widget.latitude,
-          'longitude': widget.longitude,
-        }),
-      ]);
-    } catch (_) {
-      // Discovery remains usable even if local cache storage is unavailable.
-    }
+      try {
+        food = await _food.findNearby(
+          latitude: widget.latitude,
+          longitude: widget.longitude,
+        );
+      } catch (e) {
+        failures.add('Food search temporarily limited: $e');
+      }
+      if (mounted) setState(() {});
+      await Future.delayed(const Duration(seconds: 3));
 
-    if (mounted) {
-      setState(() {
-        error = failures.isEmpty ? null : failures.join('\n');
-        loading = false;
+      try {
+        restrooms = await _restrooms.findNearby(
+          latitude: widget.latitude,
+          longitude: widget.longitude,
+        );
+      } catch (e) {
+        failures.add('Restroom search temporarily limited: $e');
+      }
+      if (mounted) setState(() {});
+      await Future.delayed(const Duration(seconds: 3));
+
+      try {
+        photos = await _photos.findNearby(
+          latitude: widget.latitude,
+          longitude: widget.longitude,
+        );
+      } catch (e) {
+        failures.add('Photo spot search temporarily limited: $e');
+      }
+      if (mounted) setState(() {});
+      await Future.delayed(const Duration(seconds: 3));
+
+      try {
+        transit = await _transport.findNearby(
+          latitude: widget.latitude,
+          longitude: widget.longitude,
+        );
+      } catch (e) {
+        failures.add('Transit search temporarily limited: $e');
+      }
+
+      if (!mounted) return;
+      lastUpdated = DateTime.now();
+      await _offline.saveJson('discovery_last_updated', {
+        'timestamp': lastUpdated!.toIso8601String(),
+        'latitude': widget.latitude,
+        'longitude': widget.longitude,
       });
+      error = failures.isEmpty ? null : failures.join('\n');
+    } catch (e) {
+      if (mounted) error = 'Could not refresh nearby places. $e';
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
 
@@ -289,7 +250,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
                     )),
               _sectionTitle(Icons.wc, 'Nearby public restrooms', restrooms.length),
               if (restrooms.isEmpty && !loading)
-                const _EmptyHint('No public restrooms are currently mapped in OpenStreetMap near this starting point. This does not mean none exist.')
+                const _EmptyHint('No mapped public restrooms found nearby.')
               else
                 ...restrooms.take(30).map((p) => _placeTile(
                       title: p.name,
@@ -304,7 +265,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
                     )),
               _sectionTitle(Icons.camera_alt_outlined, 'Photo spots', photos.length),
               if (photos.isEmpty && !loading)
-                const _EmptyHint('No photo spots are currently mapped in OpenStreetMap near this starting point.')
+                const _EmptyHint('No mapped viewpoints found nearby.')
               else
                 ...photos.take(30).map((p) => _placeTile(
                       title: p.name,
