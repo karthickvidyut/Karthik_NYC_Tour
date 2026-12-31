@@ -1,0 +1,61 @@
+name: Build Karthik NYC Tour Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "flutter_app/**"
+      - ".github/workflows/flutter-android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android platform files
+        working-directory: flutter_app
+        run: flutter create --platforms=android --project-name karthik_nyc_tour .
+
+      - name: Add runtime permissions
+        working-directory: flutter_app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          content = manifest.read_text()
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+          ]
+          for item in permissions:
+              if item not in content:
+                  content = content.replace('<application', item + '\n    <application', 1)
+          manifest.write_text(content)
+          PY
+
+      - name: Install dependencies and verify Dart code
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build release APK
+        working-directory: flutter_app
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Karthik-NYC-Tour-Android-APK
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
