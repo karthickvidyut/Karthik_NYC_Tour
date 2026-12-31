@@ -16,11 +16,30 @@ class FoodPlace {
 
 /// Nearby restaurants, cafes and fast-food places from OpenStreetMap.
 class FoodService {
-  static const _endpoint = 'https://overpass-api.de/api/interpreter';
+  static const _endpoints = <String>[
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+
+  Future<http.Response> _request(String query) async {
+    Object? lastError;
+    for (final endpoint in _endpoints) {
+      try {
+        final response = await http
+            .post(Uri.parse(endpoint), body: {'data': query})
+            .timeout(const Duration(seconds: 35));
+        if (response.statusCode == 200) return response;
+        lastError = Exception('Overpass returned HTTP ${response.statusCode}');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw Exception('OpenStreetMap search failed on both data servers: $lastError');
+  }
 
   Future<List<FoodPlace>> findNearby({required double latitude, required double longitude, int radiusMeters = 2000}) async {
     final query = '[out:json][timeout:25];(node["amenity"~"^(restaurant|cafe|fast_food|food_court)\$"](around:$radiusMeters,$latitude,$longitude);way["amenity"~"^(restaurant|cafe|fast_food|food_court)\$"](around:$radiusMeters,$latitude,$longitude););out center tags;';
-    final response = await http.post(Uri.parse(_endpoint), body: {'data': query}).timeout(const Duration(seconds: 35));
+    final response = await _request(query);
     if (response.statusCode != 200) throw Exception('Food search failed (${response.statusCode}).');
     final elements = (jsonDecode(response.body)['elements'] as List? ?? const []);
     final results = <FoodPlace>[];

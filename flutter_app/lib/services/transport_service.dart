@@ -14,11 +14,30 @@ class TransitStop {
 
 /// Finds mapped transit stops. This is discovery information, not live arrivals.
 class TransportService {
-  static const _endpoint = 'https://overpass-api.de/api/interpreter';
+  static const _endpoints = <String>[
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+
+  Future<http.Response> _request(String query) async {
+    Object? lastError;
+    for (final endpoint in _endpoints) {
+      try {
+        final response = await http
+            .post(Uri.parse(endpoint), body: {'data': query})
+            .timeout(const Duration(seconds: 35));
+        if (response.statusCode == 200) return response;
+        lastError = Exception('Overpass returned HTTP ${response.statusCode}');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw Exception('OpenStreetMap search failed on both data servers: $lastError');
+  }
 
   Future<List<TransitStop>> findNearby({required double latitude, required double longitude, int radiusMeters = 1200}) async {
     final query = '[out:json][timeout:25];(node["railway"="station"](around:$radiusMeters,$latitude,$longitude);node["railway"="subway_entrance"](around:$radiusMeters,$latitude,$longitude);node["public_transport"="platform"](around:$radiusMeters,$latitude,$longitude);node["amenity"="ferry_terminal"](around:$radiusMeters,$latitude,$longitude););out body tags;';
-    final response = await http.post(Uri.parse(_endpoint), body: {'data': query}).timeout(const Duration(seconds: 35));
+    final response = await _request(query);
     if (response.statusCode != 200) throw Exception('Transit search failed (${response.statusCode}).');
     final elements = (jsonDecode(response.body)['elements'] as List? ?? const []);
     return elements.map((raw) {
