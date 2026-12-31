@@ -484,6 +484,10 @@ class _TourShellState extends State<TourShell> {
         onVisit: toggleVisited,
       ),
       DiscoveryServicesPage(
+        originName: places.firstWhere(
+          (place) => place.id == (selectedStartPlaceId ?? places.first.id),
+          orElse: () => places.first,
+        ).name,
         latitude: places.firstWhere(
           (place) => place.id == (selectedStartPlaceId ?? places.first.id),
           orElse: () => places.first,

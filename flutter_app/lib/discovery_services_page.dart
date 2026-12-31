@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,16 +8,17 @@ import 'services/photo_spot_service.dart';
 import 'services/restroom_service.dart';
 import 'services/transport_service.dart';
 
-/// Combined screen for the five discovery services already in lib/services/.
-/// Pass the currently selected start-place coordinates from the app shell.
+/// Nearby discovery is always relative to the currently selected attraction.
 class DiscoveryServicesPage extends StatefulWidget {
   final double latitude;
   final double longitude;
+  final String originName;
 
   const DiscoveryServicesPage({
     super.key,
     required this.latitude,
     required this.longitude,
+    required this.originName,
   });
 
   @override
@@ -35,8 +37,11 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
   List<PhotoSpot> photos = const [];
   List<TransitStop> transit = const [];
   bool loading = false;
-  String? error;
+  String? statusMessage;
   DateTime? lastUpdated;
+
+  String get _cacheSuffix =>
+      '${widget.latitude.toStringAsFixed(4)}_${widget.longitude.toStringAsFixed(4)}';
 
   @override
   void initState() {
@@ -48,135 +53,161 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
   void didUpdateWidget(covariant DiscoveryServicesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.latitude != widget.latitude ||
-        oldWidget.longitude != widget.longitude) {
+        oldWidget.longitude != widget.longitude ||
+        oldWidget.originName != widget.originName) {
       _load();
     }
   }
 
-  Future<void> _load() async {
-    if (!mounted) return;
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    final failures = <String>[];
-
-    // Query Overpass sequentially. Four simultaneous searches commonly trigger
-    // HTTP 429 rate limits, leaving every discovery category empty.
-    try {
-      try {
-        food = await _food.findNearby(
-          latitude: widget.latitude,
-          longitude: widget.longitude,
-        );
-      } catch (e) {
-        failures.add('Food search temporarily limited: $e');
-      }
-      if (mounted) setState(() {});
-      await Future.delayed(const Duration(seconds: 3));
-
-      try {
-        restrooms = await _restrooms.findNearby(
-          latitude: widget.latitude,
-          longitude: widget.longitude,
-        );
-      } catch (e) {
-        failures.add('Restroom search temporarily limited: $e');
-      }
-      if (mounted) setState(() {});
-      await Future.delayed(const Duration(seconds: 3));
-
-      try {
-        photos = await _photos.findNearby(
-          latitude: widget.latitude,
-          longitude: widget.longitude,
-        );
-      } catch (e) {
-        failures.add('Photo spot search temporarily limited: $e');
-      }
-      if (mounted) setState(() {});
-      await Future.delayed(const Duration(seconds: 3));
-
-      try {
-        transit = await _transport.findNearby(
-          latitude: widget.latitude,
-          longitude: widget.longitude,
-        );
-      } catch (e) {
-        failures.add('Transit search temporarily limited: $e');
-      }
-
-      if (!mounted) return;
-      lastUpdated = DateTime.now();
-      await _offline.saveJson('discovery_last_updated', {
-        'timestamp': lastUpdated!.toIso8601String(),
-        'latitude': widget.latitude,
-        'longitude': widget.longitude,
-      });
-      error = failures.isEmpty ? null : failures.join('\n');
-    } catch (e) {
-      if (mounted) error = 'Could not refresh nearby places. $e';
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
+  double _distanceKm(double lat, double lon) {
+    const earthRadiusKm = 6371.0;
+    final dLat = _radians(lat - widget.latitude);
+    final dLon = _radians(lon - widget.longitude);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_radians(widget.latitude)) *
+            math.cos(_radians(lat)) *
+            math.sin(dLon / 2) * math.sin(dLon / 2);
+    return earthRadiusKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
-  Future<void> _openMap(double lat, double lon, String label) async {
-    final uri = Uri.parse(
-      'https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=18/$lat/$lon',
-    );
+  double _radians(double degrees) => degrees * math.pi / 180;
+
+  String _distanceLabel(double lat, double lon) {
+    final miles = _distanceKm(lat, lon) * 0.621371;
+    return miles < 0.1 ? '${(miles * 5280).round()} ft away' : '${miles.toStringAsFixed(1)} mi away';
+  }
+
+  String _locationLabel(String? address, double lat, double lon) {
+    if (address != null && address.trim().isNotEmpty) return address.trim();
+    return 'Exact map pin · ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}';
+  }
+
+  Future<void> _load() async {
+    if (!mounted || loading) return;
+    setState(() {
+      loading = true;
+      statusMessage = null;
+    });
+
+    final failures = <String>[];
+    // Query one public Overpass service at a time to reduce HTTP 429 rate limits.
+    try {
+      final result = await _food.findNearby(latitude: widget.latitude, longitude: widget.longitude);
+      food = result..sort((a, b) => _distanceKm(a.latitude, a.longitude).compareTo(_distanceKm(b.latitude, b.longitude)));
+      await _offline.saveJson('food_$_cacheSuffix', food.map((p) => p.toJson()).toList());
+    } catch (e) {
+      failures.add('Food: $e');
+      await _loadFoodCache();
+    }
+    if (!mounted) return;
+    try {
+      final result = await _restrooms.findNearby(latitude: widget.latitude, longitude: widget.longitude);
+      restrooms = result..sort((a, b) => _distanceKm(a.latitude, a.longitude).compareTo(_distanceKm(b.latitude, b.longitude)));
+      await _offline.saveJson('restrooms_$_cacheSuffix', restrooms.map((p) => p.toJson()).toList());
+    } catch (e) {
+      failures.add('Restrooms: $e');
+      await _loadRestroomCache();
+    }
+    if (!mounted) return;
+    try {
+      final result = await _photos.findNearby(latitude: widget.latitude, longitude: widget.longitude);
+      photos = result..sort((a, b) => _distanceKm(a.latitude, a.longitude).compareTo(_distanceKm(b.latitude, b.longitude)));
+      await _offline.saveJson('photos_$_cacheSuffix', photos.map((p) => p.toJson()).toList());
+    } catch (e) {
+      failures.add('Photo spots: $e');
+      await _loadPhotoCache();
+    }
+    if (!mounted) return;
+    try {
+      final result = await _transport.findNearby(latitude: widget.latitude, longitude: widget.longitude);
+      transit = result..sort((a, b) => _distanceKm(a.latitude, a.longitude).compareTo(_distanceKm(b.latitude, b.longitude)));
+      await _offline.saveJson('transit_$_cacheSuffix', transit.map((p) => p.toJson()).toList());
+    } catch (e) {
+      failures.add('Transport: $e');
+      await _loadTransitCache();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      lastUpdated = DateTime.now();
+      statusMessage = failures.isEmpty
+          ? null
+          : 'Some services could not refresh. Saved results for this starting point are shown where available. ${failures.join(' · ')}';
+      loading = false;
+    });
+  }
+
+  Future<void> _loadFoodCache() async {
+    final cached = await _offline.readJson<List<FoodPlace>>('food_$_cacheSuffix', (v) => (v as List).map((e) => FoodPlace.fromJson((e as Map).cast<String, dynamic>())).toList());
+    if (cached != null) food = cached;
+  }
+
+  Future<void> _loadRestroomCache() async {
+    final cached = await _offline.readJson<List<RestroomPlace>>('restrooms_$_cacheSuffix', (v) => (v as List).map((e) => RestroomPlace.fromJson((e as Map).cast<String, dynamic>())).toList());
+    if (cached != null) restrooms = cached;
+  }
+
+  Future<void> _loadPhotoCache() async {
+    final cached = await _offline.readJson<List<PhotoSpot>>('photos_$_cacheSuffix', (v) => (v as List).map((e) => PhotoSpot.fromJson((e as Map).cast<String, dynamic>())).toList());
+    if (cached != null) photos = cached;
+  }
+
+  Future<void> _loadTransitCache() async {
+    final cached = await _offline.readJson<List<TransitStop>>('transit_$_cacheSuffix', (v) => (v as List).map((e) => TransitStop.fromJson((e as Map).cast<String, dynamic>())).toList());
+    if (cached != null) transit = cached;
+  }
+
+  Future<void> _openDirections(double lat, double lon, String label, {bool transitMode = false}) async {
+    final origin = '${widget.latitude},${widget.longitude}';
+    final destination = '$lat,$lon';
+    final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$destination&travelmode=${transitMode ? 'transit' : 'walking'}');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open map for $label')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open directions to $label')));
     }
   }
 
   Future<void> _openLink(String url) async {
-    final uri = Uri.parse(url);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the information page.')),
-      );
+    if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the information page.')));
     }
   }
 
   Widget _sectionTitle(IconData icon, String title, int count) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 7),
-        child: Row(
-          children: [
-            Icon(icon, color: const Color(0xFF2563EB)),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800)),
-            ),
-            Text('$count found',
-                style: const TextStyle(color: Colors.black54, fontSize: 12)),
-          ],
-        ),
+        child: Row(children: [
+          Icon(icon, color: const Color(0xFF2563EB)),
+          const SizedBox(width: 9),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Text('$count found', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+        ]),
       );
 
   Widget _placeTile({
     required String title,
-    required String subtitle,
+    required String location,
+    required String detail,
     required IconData icon,
     required double lat,
     required double lon,
+    bool transitMode = false,
   }) => Card(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: const Color(0xFFEAF1FF),
-            child: Icon(icon, color: const Color(0xFF2563EB)),
+          contentPadding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          leading: CircleAvatar(backgroundColor: const Color(0xFFEAF1FF), child: Icon(icon, color: const Color(0xFF2563EB))),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(location),
+              const SizedBox(height: 3),
+              Text(_distanceLabel(lat, lon), style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+              if (detail.trim().isNotEmpty) ...[const SizedBox(height: 3), Text(detail)],
+            ]),
           ),
-          title: Text(title,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(subtitle),
           trailing: IconButton(
-            tooltip: 'Open location in OpenStreetMap',
-            onPressed: () => _openMap(lat, lon, title),
+            tooltip: transitMode ? 'Directions to this transit stop' : 'Walking directions from ${widget.originName}',
+            onPressed: () => _openDirections(lat, lon, title, transitMode: transitMode),
             icon: const Icon(Icons.directions_outlined),
           ),
         ),
@@ -187,13 +218,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
         backgroundColor: const Color(0xFFEAF0F8),
         appBar: AppBar(
           title: const Text('NYC discovery'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh nearby discoveries',
-              onPressed: loading ? null : _load,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
+          actions: [IconButton(tooltip: 'Refresh nearby discoveries', onPressed: loading ? null : _load, icon: const Icon(Icons.refresh))],
         ),
         body: RefreshIndicator(
           onRefresh: _load,
@@ -205,111 +230,35 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
                 margin: const EdgeInsets.fromLTRB(14, 14, 14, 4),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Nearby services',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 5),
-                      const Text(
-                        'Food, public restrooms, photo-friendly places and mapped transit stops near your selected starting point.',
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        lastUpdated == null
-                            ? 'OpenStreetMap data · Internet required to search'
-                            : 'Updated ${TimeOfDay.fromDateTime(lastUpdated!).format(context)} · Internet required to refresh',
-                        style: const TextStyle(
-                            color: Colors.black54, fontSize: 12),
-                      ),
-                      if (loading) ...[
-                        const SizedBox(height: 12),
-                        const LinearProgressIndicator(),
-                      ],
-                      if (error != null) ...[
-                        const SizedBox(height: 10),
-                        Text(error!, style: const TextStyle(color: Colors.red)),
-                      ],
-                    ],
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Your selected starting point', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 5),
+                    Text(widget.originName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text('${widget.latitude.toStringAsFixed(5)}, ${widget.longitude.toStringAsFixed(5)}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    const Text('Nearby results are sorted by straight-line distance from this point. Tap the direction icon for a route.'),
+                    const SizedBox(height: 8),
+                    Text(lastUpdated == null ? 'OpenStreetMap data · Internet required to refresh' : 'Checked ${TimeOfDay.fromDateTime(lastUpdated!).format(context)}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    if (loading) ...[const SizedBox(height: 10), const LinearProgressIndicator()],
+                    if (statusMessage != null) ...[const SizedBox(height: 8), Text(statusMessage!, style: const TextStyle(color: Colors.deepOrange, fontSize: 12))],
+                  ]),
                 ),
               ),
-              _sectionTitle(Icons.restaurant, 'Food discovery', food.length),
-              if (food.isEmpty && !loading)
-                const _EmptyHint('No mapped food places found nearby.')
-              else
-                ...food.take(30).map((p) => _placeTile(
-                      title: p.name,
-                      subtitle: [p.cuisine, p.category, p.openingHours]
-                          .where((v) => v != null && v!.trim().isNotEmpty)
-                          .join(' · '),
-                      icon: Icons.restaurant,
-                      lat: p.latitude,
-                      lon: p.longitude,
-                    )),
-              _sectionTitle(Icons.wc, 'Nearby public restrooms', restrooms.length),
-              if (restrooms.isEmpty && !loading)
-                const _EmptyHint('No mapped public restrooms found nearby.')
-              else
-                ...restrooms.take(30).map((p) => _placeTile(
-                      title: p.name,
-                      subtitle: [
-                        if (p.access != null) 'Access: ${p.access}',
-                        if (p.fee != null) 'Fee: ${p.fee}',
-                        if (p.openingHours != null) p.openingHours!,
-                      ].join(' · '),
-                      icon: Icons.wc,
-                      lat: p.latitude,
-                      lon: p.longitude,
-                    )),
-              _sectionTitle(Icons.camera_alt_outlined, 'Photo spots', photos.length),
-              if (photos.isEmpty && !loading)
-                const _EmptyHint('No mapped viewpoints found nearby.')
-              else
-                ...photos.take(30).map((p) => _placeTile(
-                      title: p.name,
-                      subtitle: '${p.type} · ${_photos.suggestedPhotoTime(spotType: p.type)}',
-                      icon: Icons.camera_alt_outlined,
-                      lat: p.latitude,
-                      lon: p.longitude,
-                    )),
-              _sectionTitle(Icons.train_outlined, 'Public transport', transit.length),
-              if (transit.isEmpty && !loading)
-                const _EmptyHint('No mapped transit stops found nearby.')
-              else
-                ...transit.take(30).map((p) => _placeTile(
-                      title: p.name,
-                      subtitle: '${p.kind}${p.operatorName == null ? '' : ' · ${p.operatorName}'}',
-                      icon: Icons.train_outlined,
-                      lat: p.latitude,
-                      lon: p.longitude,
-                    )),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
-                child: Text('Official public-transport information',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
-              ),
-              ...TransportService.officialLinks.entries.map(
-                (entry) => Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                  child: ListTile(
-                    leading: const Icon(Icons.open_in_new,
-                        color: Color(0xFF2563EB)),
-                    title: Text(entry.key),
-                    subtitle: const Text('Official service information; live arrivals may require the operator website or app.'),
-                    onTap: () => _openLink(entry.value),
-                  ),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Data and limitations: discovery uses OpenStreetMap contributors and requires internet. Opening hours, restroom access and transit details may be incomplete or out of date. Transit stop discovery is not live arrival or fare data. Offline map tiles and offline routing are not provided by this screen.',
-                  style: TextStyle(color: Colors.black54, fontSize: 12),
-                ),
-              ),
+              _sectionTitle(Icons.restaurant, 'Named food places', food.length),
+              if (food.isEmpty && !loading) const _EmptyHint('No named restaurants, cafes, fast-food outlets or bakeries were mapped near this starting point.')
+              else ...food.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [p.category, p.cuisine, p.openingHours].where((v) => v != null && v!.trim().isNotEmpty).join(' · '), icon: Icons.restaurant, lat: p.latitude, lon: p.longitude)),
+              _sectionTitle(Icons.wc, 'Public restrooms', restrooms.length),
+              if (restrooms.isEmpty && !loading) const _EmptyHint('No public-access toilets with useful mapped location details were found nearby.')
+              else ...restrooms.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [if (p.access != null) 'Access: ${p.access}', if (p.fee != null) 'Fee: ${p.fee}', if (p.openingHours != null) 'Hours: ${p.openingHours}'].join(' · '), icon: Icons.wc, lat: p.latitude, lon: p.longitude)),
+              _sectionTitle(Icons.camera_alt_outlined, 'Named photo viewpoints', photos.length),
+              if (photos.isEmpty && !loading) const _EmptyHint('No named OpenStreetMap viewpoints were found nearby. Ordinary parks and towers are intentionally excluded.')
+              else ...photos.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: _photos.suggestedPhotoTime(spotType: p.type), icon: Icons.camera_alt_outlined, lat: p.latitude, lon: p.longitude)),
+              _sectionTitle(Icons.train_outlined, 'Named bus and train stops', transit.length),
+              if (transit.isEmpty && !loading) const _EmptyHint('No named bus stops or train/subway stations were mapped nearby. Unnamed platforms and number-only references are hidden.')
+              else ...transit.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [p.kind, p.operatorName, if (p.routeRefs != null && p.routeRefs!.trim().isNotEmpty) 'Routes: ${p.routeRefs}'].join(' · '), icon: p.kind == 'Bus stop' ? Icons.directions_bus_outlined : Icons.train_outlined, lat: p.latitude, lon: p.longitude, transitMode: true)),
+              const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 8), child: Text('Official public-transport information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+              ...TransportService.officialLinks.entries.map((entry) => Card(margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3), child: ListTile(leading: const Icon(Icons.open_in_new, color: Color(0xFF2563EB)), title: Text(entry.key), subtitle: const Text('Official operator information. Check the operator for current routes, fares and service changes.'), onTap: () => _openLink(entry.value)))),
+              const Padding(padding: EdgeInsets.all(16), child: Text('Distance shown is approximate straight-line distance, not walking distance. Directions open Google Maps using the selected starting point. OpenStreetMap details may be incomplete or out of date; public access and opening status are not guaranteed.', style: TextStyle(color: Colors.black54, fontSize: 12))),
             ],
           ),
         ),
@@ -319,10 +268,6 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
 class _EmptyHint extends StatelessWidget {
   final String text;
   const _EmptyHint(this.text);
-
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 5, 18, 8),
-        child: Text(text, style: const TextStyle(color: Colors.black54)),
-      );
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(18, 5, 18, 8), child: Text(text, style: const TextStyle(color: Colors.black54)));
 }
