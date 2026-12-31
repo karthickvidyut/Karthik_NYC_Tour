@@ -39,7 +39,7 @@ workflows:
           dart run flutter_launcher_icons
       - name: Format and analyze Dart code
         script: |
-          dart format lib
+          dart format lib test
           flutter analyze
       - name: Disable known Android lint crash in dependency
         script: |
