@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../lib/main.dart';
+import 'package:karthik_nyc_tour/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
