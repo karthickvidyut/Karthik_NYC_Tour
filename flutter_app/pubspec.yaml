@@ -1,7 +1,7 @@
 name: karthik_nyc_tour
 description: Personal NYC walking tourist guide and offline travel assistant.
 publish_to: 'none'
-version: 1.1.2+4
+version: 1.2.0+6
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
