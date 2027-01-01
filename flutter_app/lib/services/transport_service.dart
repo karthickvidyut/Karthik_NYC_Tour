@@ -30,7 +30,7 @@ class TransportService {
   }
 
   Future<List<TransitStop>> findNearby({required double latitude, required double longitude, int radiusMeters = 1200}) async {
-    final q = '[out:json][timeout:25];(nwr["railway"~"^(station|halt|tram_stop)$"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["highway"="bus_stop"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["train"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["railway"="platform"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final q = '[out:json][timeout:25];(nwr["railway"~"^(station|halt|tram_stop)\$"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["highway"="bus_stop"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["bus"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["public_transport"="platform"]["name"]["train"="yes"](around:$radiusMeters,$latitude,$longitude);nwr["railway"="platform"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
     final response = await _request(q);
     final decoded = jsonDecode(response.body);
     if (decoded is! Map || decoded['elements'] is! List) throw const FormatException('Invalid transit search response.');

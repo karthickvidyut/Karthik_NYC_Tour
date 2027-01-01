@@ -32,7 +32,7 @@ class FoodService {
   }
 
   Future<List<FoodPlace>> findNearby({required double latitude, required double longitude, int radiusMeters = 2000}) async {
-    final query = '[out:json][timeout:25];(nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["shop"="bakery"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
+    final query = '[out:json][timeout:25];(nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)\$"]["name"](around:$radiusMeters,$latitude,$longitude);nwr["shop"="bakery"]["name"](around:$radiusMeters,$latitude,$longitude););out center tags;';
     final response = await _request(query);
     final decoded = jsonDecode(response.body);
     if (decoded is! Map || decoded['elements'] is! List) throw const FormatException('Invalid food search response.');
