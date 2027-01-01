@@ -41,7 +41,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
   DateTime? lastUpdated;
 
   String get _cacheSuffix =>
-      '${widget.latitude.toStringAsFixed(4)}_${widget.longitude.toStringAsFixed(4)}';
+      '${widget.latitude.toStringAsFixed(2)}_${widget.longitude.toStringAsFixed(2)}';
 
   @override
   void initState() {
@@ -99,6 +99,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
       failures.add('Food: $e');
       await _loadFoodCache();
     }
+    await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     try {
       final result = await _restrooms.findNearby(latitude: widget.latitude, longitude: widget.longitude);
@@ -108,6 +109,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
       failures.add('Restrooms: $e');
       await _loadRestroomCache();
     }
+    await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     try {
       final result = await _photos.findNearby(latitude: widget.latitude, longitude: widget.longitude);
@@ -117,6 +119,7 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
       failures.add('Photo spots: $e');
       await _loadPhotoCache();
     }
+    await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     try {
       final result = await _transport.findNearby(latitude: widget.latitude, longitude: widget.longitude);
@@ -130,9 +133,12 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
     if (!mounted) return;
     setState(() {
       lastUpdated = DateTime.now();
+      final rateLimited = failures.any((failure) => failure.contains('429'));
       statusMessage = failures.isEmpty
           ? null
-          : 'Some services could not refresh. Saved results for this starting point are shown where available. ${failures.join(' · ')}';
+          : rateLimited
+              ? 'OpenStreetMap is temporarily rate-limiting nearby searches (HTTP 429). Saved results are shown where available. Please wait a little before refreshing; zero results here does not mean there are no nearby places.'
+              : 'Some nearby searches could not refresh. Saved results are shown where available. ${failures.join(' · ')}';
       loading = false;
     });
   }
@@ -245,16 +251,16 @@ class _DiscoveryServicesPageState extends State<DiscoveryServicesPage> {
                 ),
               ),
               _sectionTitle(Icons.restaurant, 'Named food places', food.length),
-              if (food.isEmpty && !loading) const _EmptyHint('No named restaurants, cafes, fast-food outlets or bakeries were mapped near this starting point.')
+              if (food.isEmpty && !loading) _EmptyHint(statusMessage?.contains('429') == true ? 'Food search is temporarily unavailable because the map-data service is rate-limiting requests. Please retry later.' : 'No named restaurants, cafes, fast-food outlets or bakeries were mapped near this starting point.')
               else ...food.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [p.category, p.cuisine, p.openingHours].where((v) => v != null && v!.trim().isNotEmpty).join(' · '), icon: Icons.restaurant, lat: p.latitude, lon: p.longitude)),
               _sectionTitle(Icons.wc, 'Public restrooms', restrooms.length),
-              if (restrooms.isEmpty && !loading) const _EmptyHint('No public-access toilets with useful mapped location details were found nearby.')
+              if (restrooms.isEmpty && !loading) _EmptyHint(statusMessage?.contains('429') == true ? 'Restroom search is temporarily unavailable because the map-data service is rate-limiting requests. Please retry later.' : 'No public-access toilets with useful mapped location details were found nearby.')
               else ...restrooms.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [if (p.access != null) 'Access: ${p.access}', if (p.fee != null) 'Fee: ${p.fee}', if (p.openingHours != null) 'Hours: ${p.openingHours}'].join(' · '), icon: Icons.wc, lat: p.latitude, lon: p.longitude)),
               _sectionTitle(Icons.camera_alt_outlined, 'Named photo viewpoints', photos.length),
-              if (photos.isEmpty && !loading) const _EmptyHint('No named OpenStreetMap viewpoints were found nearby. Ordinary parks and towers are intentionally excluded.')
+              if (photos.isEmpty && !loading) _EmptyHint(statusMessage?.contains('429') == true ? 'Photo-viewpoint search is temporarily unavailable because the map-data service is rate-limiting requests. Please retry later.' : 'No named OpenStreetMap viewpoints were found nearby. Ordinary parks and towers are intentionally excluded.')
               else ...photos.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: _photos.suggestedPhotoTime(spotType: p.type), icon: Icons.camera_alt_outlined, lat: p.latitude, lon: p.longitude)),
               _sectionTitle(Icons.train_outlined, 'Named bus and train stops', transit.length),
-              if (transit.isEmpty && !loading) const _EmptyHint('No named bus stops or train/subway stations were mapped nearby. Unnamed platforms and number-only references are hidden.')
+              if (transit.isEmpty && !loading) _EmptyHint(statusMessage?.contains('429') == true ? 'Bus and train-stop search is temporarily unavailable because the map-data service is rate-limiting requests. Please retry later.' : 'No named bus stops or train/subway stations were mapped nearby. Unnamed platforms and number-only references are hidden.')
               else ...transit.take(30).map((p) => _placeTile(title: p.name, location: _locationLabel(p.address, p.latitude, p.longitude), detail: [p.kind, p.operatorName, if (p.routeRefs != null && p.routeRefs!.trim().isNotEmpty) 'Routes: ${p.routeRefs}'].join(' · '), icon: p.kind == 'Bus stop' ? Icons.directions_bus_outlined : Icons.train_outlined, lat: p.latitude, lon: p.longitude, transitMode: true)),
               const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 8), child: Text('Official public-transport information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
               ...TransportService.officialLinks.entries.map((entry) => Card(margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3), child: ListTile(leading: const Icon(Icons.open_in_new, color: Color(0xFF2563EB)), title: Text(entry.key), subtitle: const Text('Official operator information. Check the operator for current routes, fares and service changes.'), onTap: () => _openLink(entry.value)))),

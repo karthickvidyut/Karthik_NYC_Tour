@@ -2131,12 +2131,18 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
     final source = orderedStops[destinationIndex - 1];
     final destination = orderedStops[destinationIndex];
     final request = ++routeRequest;
+
+    // Selecting a numbered stop from the itinerary must always open the map.
+    final cachedRoute = routeCache[destinationIndex];
     setState(() {
+      mapMode = true;
       activeStopIndex = destinationIndex;
-      routeLoading = true;
-      activeRoute = null;
+      activeRoute = cachedRoute;
+      routeLoading = cachedRoute == null;
       routeError = null;
     });
+    if (cachedRoute != null) return;
+
     try {
       final route = await fetchWalkingRoute(source, destination);
       if (!mounted || request != routeRequest) return;
@@ -2151,7 +2157,7 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
     } catch (_) {
       if (!mounted || request != routeRequest) return;
       setState(() {
-        routeError = 'A verified walking path is temporarily unavailable. Please retry when connected.';
+        routeError = 'Walking route for ${source.name} to ${destination.name} is temporarily unavailable. Check your connection and retry.';
         routeLoading = false;
       });
     }
