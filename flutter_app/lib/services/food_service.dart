@@ -16,16 +16,26 @@ class FoodPlace {
 
 /// Named restaurants, cafes, fast-food outlets, bakeries and food courts.
 class FoodService {
-  static const _endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  static const _endpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ];
 
   Future<http.Response> _request(String query) async {
     Object? last;
     for (final endpoint in _endpoints) {
       try {
-        final response = await http.post(Uri.parse(endpoint), headers: const {'Accept': 'application/json'}, body: {'data': query}).timeout(const Duration(seconds: 35));
+        final response = await http.post(Uri.parse(endpoint), headers: const {
+            'Accept': 'application/json',
+            'User-Agent': 'KarthikNYCTour/1.2 (nearby discovery)',
+          }, body: {'data': query}).timeout(const Duration(seconds: 35));
         if (response.statusCode == 200) return response;
         last = 'HTTP ${response.statusCode}';
-        if (response.statusCode == 429 || response.statusCode == 503) await Future.delayed(const Duration(seconds: 4));
+        if (response.statusCode == 429 || response.statusCode == 503) {
+          final retryAfter = int.tryParse(response.headers['retry-after'] ?? '') ?? 10;
+          await Future.delayed(Duration(seconds: retryAfter.clamp(10, 20).toInt()));
+        }
       } catch (e) { last = e; }
     }
     throw Exception('Food search temporarily unavailable: $last');
