@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
@@ -2195,6 +2198,15 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
         title: const Text('Your walking itinerary'),
         actions: [
           IconButton(
+            tooltip: 'Start live walking tracker',
+            icon: const Icon(Icons.my_location),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LiveWalkingTrackerPage(startPlace: start),
+              ),
+            ),
+          ),
+          IconButton(
             tooltip: mapMode ? 'Show itinerary list' : 'Show street map',
             onPressed: _changeMapMode,
             icon: Icon(mapMode ? Icons.list_alt : Icons.map_outlined),
@@ -2322,6 +2334,246 @@ class _RoutePlanPageState extends State<RoutePlanPage> {
         onPressed: _changeMapMode,
         icon: Icon(mapMode ? Icons.list_alt : Icons.map),
         label: Text(mapMode ? 'Show itinerary' : 'Show street map'),
+      ),
+    );
+  }
+}
+
+
+/// Live GPS walking tracker. Planned route and actual GPS trail are kept separate.
+class LiveWalkingTrackerPage extends StatefulWidget {
+  final Place startPlace;
+  const LiveWalkingTrackerPage({super.key, required this.startPlace});
+
+  @override
+  State<LiveWalkingTrackerPage> createState() => _LiveWalkingTrackerPageState();
+}
+
+class _LiveWalkingTrackerPageState extends State<LiveWalkingTrackerPage> {
+  final MapController _mapController = MapController();
+  final List<LatLng> _trail = <LatLng>[];
+  StreamSubscription<Position>? _subscription;
+  Position? _current;
+  bool _tracking = false;
+  bool _paused = false;
+  String? _message;
+  DateTime? _startedAt;
+  DateTime? _pausedAt;
+  Duration _pausedTotal = Duration.zero;
+  double _distanceMeters = 0;
+  int _sessionId = 0;
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _startOrResume() async {
+    setState(() => _message = null);
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) {
+      setState(() => _message = 'Turn on Location/GPS to track your walk.');
+      return;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      setState(() => _message = 'Location permission is required. Enable it in Android Settings.');
+      return;
+    }
+    if (!_tracking) {
+      _trail.clear();
+      _distanceMeters = 0;
+      _pausedTotal = Duration.zero;
+      _startedAt = DateTime.now();
+      _sessionId++;
+    } else if (_pausedAt != null) {
+      _pausedTotal += DateTime.now().difference(_pausedAt!);
+    }
+    await _subscription?.cancel();
+    setState(() {
+      _tracking = true;
+      _paused = false;
+      _pausedAt = null;
+    });
+    const settings = LocationSettings(
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 5,
+    );
+    _subscription = Geolocator.getPositionStream(locationSettings: settings).listen(
+      (position) {
+        if (!mounted || _paused) return;
+        if (position.accuracy > 50) return;
+        final point = LatLng(position.latitude, position.longitude);
+        if (_trail.isNotEmpty) {
+          final previous = _trail.last;
+          final segment = const Distance().as(
+            LengthUnit.Meter,
+            previous,
+            point,
+          );
+          // Reject implausible GPS jumps rather than inflating the walk distance.
+          if (segment > 0 && segment < 250) _distanceMeters += segment;
+        }
+        setState(() {
+          _current = position;
+          if (_trail.isEmpty || _trail.last != point) _trail.add(point);
+        });
+        try {
+          _mapController.move(point, 17);
+        } catch (_) {}
+      },
+      onError: (Object error) {
+        if (mounted) setState(() => _message = 'GPS update problem: $error');
+      },
+    );
+  }
+
+  Future<void> _pause() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    setState(() {
+      _paused = true;
+      _pausedAt = DateTime.now();
+    });
+  }
+
+  Duration get _elapsed {
+    if (_startedAt == null) return Duration.zero;
+    final end = _paused && _pausedAt != null ? _pausedAt! : DateTime.now();
+    return end.difference(_startedAt!) - _pausedTotal;
+  }
+
+  String _duration(Duration d) =>
+      '${d.inHours.toString().padLeft(2, '0')}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  Future<void> _finish() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    final prefs = await SharedPreferences.getInstance();
+    final record = <String, Object>{
+      'startedAt': _startedAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
+      'finishedAt': DateTime.now().toIso8601String(),
+      'origin': widget.startPlace.name,
+      'distanceMeters': _distanceMeters,
+      'durationSeconds': _elapsed.inSeconds,
+      'points': _trail.map((p) => [p.latitude, p.longitude]).toList(),
+    };
+    final sessions = prefs.getStringList('nyc_walk_sessions') ?? <String>[];
+    sessions.insert(0, jsonEncode(record));
+    await prefs.setStringList('nyc_walk_sessions', sessions.take(30).toList());
+    if (!mounted) return;
+    setState(() {
+      _tracking = false;
+      _paused = false;
+      _message = 'Walk saved on this device.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final miles = _distanceMeters / 1609.344;
+    final elapsed = _elapsed;
+    final mph = elapsed.inSeconds == 0 ? 0.0 : miles / (elapsed.inSeconds / 3600);
+    final center = _current == null
+        ? LatLng(widget.startPlace.lat, widget.startPlace.lng)
+        : LatLng(_current!.latitude, _current!.longitude);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Live walking tracker'),
+        actions: [
+          IconButton(
+            tooltip: 'Center on current location',
+            onPressed: _current == null ? null : () => _mapController.move(center, 17),
+            icon: const Icon(Icons.gps_fixed),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(initialCenter: center, initialZoom: 15),
+              children: [
+                TileLayer(
+                  urlTemplate: _tileUrl,
+                  userAgentPackageName: 'com.karthik.nyc_tour',
+                ),
+                if (_trail.length >= 2)
+                  PolylineLayer(polylines: [
+                    Polyline(points: List<LatLng>.unmodifiable(_trail), strokeWidth: 5, color: _green),
+                  ]),
+                MarkerLayer(markers: [
+                  Marker(
+                    point: center,
+                    width: 46,
+                    height: 46,
+                    child: const Icon(Icons.my_location, color: _blue, size: 34),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Starting reference: ${widget.startPlace.name}',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _WhiteMetric(value: miles.toStringAsFixed(2), label: 'MILES WALKED'),
+                    _WhiteMetric(value: _duration(elapsed), label: 'ELAPSED'),
+                    _WhiteMetric(value: mph.toStringAsFixed(1), label: 'AVG MPH'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_message != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(_message!, style: const TextStyle(color: _orange)),
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: !_tracking || _paused ? _startOrResume : _pause,
+                        icon: Icon(!_tracking || _paused ? Icons.play_arrow : Icons.pause),
+                        label: Text(!_tracking ? 'Start walk' : (_paused ? 'Resume' : 'Pause')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: !_tracking ? null : _finish,
+                        icon: const Icon(Icons.flag),
+                        label: const Text('Finish & save'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'GPS trail records your actual movement. It is separate from the planned pedestrian route. Keep this screen open during tracking.',
+                  style: TextStyle(color: _muted, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
